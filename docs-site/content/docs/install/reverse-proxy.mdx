@@ -1,0 +1,141 @@
+---
+title: 反向代理
+description: Nginx 转发与要改的环境变量
+---
+
+直接暴露 3000 端口可以运行，生产环境建议前置 Nginx，用于接 [HTTPS](/docs/install/https)
+以及把应用从公网上移开。
+
+前置代理会引入三类问题，共同点是都不产生错误日志，只会让某个功能停止工作：
+访问地址与配置不一致、来源 IP 识别失效、SSE 响应被缓冲。下面的配置和环境变量
+分别对应这三类。
+
+## Nginx 配置
+
+```nginx
+server {
+    listen 80;
+    server_name sd.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name sd.example.com;
+
+    ssl_certificate     /etc/nginx/ssl/sd.example.com.crt;
+    ssl_certificate_key /etc/nginx/ssl/sd.example.com.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    # 附件上限 20MB，这里留出余量，否则大附件会被 nginx 先拒掉
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # SSE 长连接：关缓冲、清 Connection、放长超时
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_set_header Connection '';
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+启用并重载：
+
+```shell
+sudo ln -s /etc/nginx/sites-available/signaldesk /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+`nginx -t` 不要省略。配置有语法错误时 `reload` 会拒绝加载新配置并继续使用旧配置，
+命令返回成功，页面行为不变，很容易被误认为配置已生效。
+
+各指令的作用与遗漏后的表现：
+
+| 指令 | 作用 | 遗漏后的表现 |
+|---|---|---|
+| `client_max_body_size 25m` | 覆盖应用侧 `MAX_BODY_BYTES` 默认 25MB | 默认值仅 1MB，上传大附件时浏览器收到 nginx 的 413 页面，应用日志无记录 |
+| `X-Forwarded-For` | 传递真实来源 IP，用于限流与审计 | 审计日志里所有操作来源都是 `127.0.0.1` |
+| `proxy_buffering off` | SSE 需要逐块下发 | 界面不自动刷新，见下文 |
+| `proxy_read_timeout 3600s` | SSE 是长连接 | 默认 60 秒，浏览器每分钟重连一次，界面周期性抖动 |
+
+## 必改的环境变量
+
+改的是 `.env`，不是 nginx 配置。
+
+**`API_DOMAIN`、`WEBSITE_DOMAIN`、`CORS_ORIGIN`** 三项都改成对外地址，包含协议、不带结尾斜杠。
+邮件里的链接按它拼，登录 Cookie 带不带 `Secure` 也看它：填 `https://` 却用 `http://` 访问时，
+浏览器会丢弃 Cookie，表现为密码正确却一直退回登录页。
+
+**`TRUSTED_PROXY_HOPS`** 默认 `0`，表示完全忽略 `X-Forwarded-For`。该请求头客户端可以
+任意伪造，在没有代理的部署里信任它等于把限流交给攻击者关闭。取值按实际链路层数：
+
+| 部署形态 | 取值 |
+|---|---|
+| 应用直接对外 | `0` |
+| nginx 到 app | `1` |
+| CDN 到 nginx 到 app | `2` |
+
+应用取的是 XFF 链里倒数第 N 跳。取值偏小时，全部请求被计为 nginx 的 IP，限流一旦触发
+就是全员被拦，且呈间歇性：早高峰卡顿、闲时正常，容易被归因为网络不稳定。取值偏大时，
+从链中取到了客户端可控的位置，限流按伪造 IP 计算，等同于没有限流。
+
+**`APP_PORT`** 代理与应用在同一台机器时改成 `127.0.0.1:3000`，只让本机的代理连得到应用。
+端口仍对外开放的话，任何人都可以绕过代理直连，自己写 `X-Forwarded-For` 冒充任意来源 IP，
+限流和审计里的 IP 就都不可信了。代理在另一台机器时，用防火墙只放行代理的地址。
+
+改完执行 `docker compose up -d` 生效。
+
+## SSE 被缓冲的排查
+
+症状是工单列表不自动刷新、通知需要手动刷新才出现、其他人修改状态后本端看不到。
+SSE 是一条不会结束的响应流，代理只要开启缓冲就会等待响应结束再统一下发，
+而这条流永远不会结束。
+
+各代理的配置项：
+
+| 代理 | 配置 |
+|---|---|
+| Nginx | `proxy_buffering off;` |
+| Apache | `ProxyPass ... flushpackets=on` |
+| Caddy | 默认不缓冲，无需配置 |
+| HAProxy | `option http-no-delay` |
+
+企业内网的透明代理和安全网关是常见的隐性来源。判断方法是绕过它直接访问应用端口，
+如果刷新正常，问题在中间那一层。
+
+命令行验证，正常情况下会立刻开始持续输出心跳，卡住不动即为被缓冲：
+
+```shell
+curl -N -H "Cookie: <你的会话 Cookie>" https://sd.example.com/api/sse/events
+```
+
+## 多实例部署
+
+多实例高可用是企业版功能。社区版多开实例时，每个实例只推送自己产生的事件，界面会漏掉
+其他实例上的实时更新，见[版本与授权](/docs/editions)。
+
+多个应用实例挂在同一个 nginx 后面时有三点需要注意：企业版的 SSE 通过 Redis Pub/Sub 广播，
+不需要会话粘滞；附件必须改为 S3 或 MinIO，见[系统需求](system-requirements)；
+`TRUSTED_PROXY_HOPS` 按链路层数计算，与实例数量无关。
+
+upstream 配置示例：
+
+```nginx
+upstream signaldesk {
+    server 10.0.1.11:3000;
+    server 10.0.1.12:3000;
+    keepalive 32;
+}
+```
+
+`keepalive` 配合 `proxy_http_version 1.1` 使用，否则每个 SSE 连接都会新建 TCP 连接，
+实例侧的文件描述符消耗会快得多。

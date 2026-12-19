@@ -1,0 +1,114 @@
+---
+title: HTTPS 配置
+description: 证书怎么发、发完还要改什么
+---
+
+先配好 [Nginx 转发](reverse-proxy)，再回到这一页发证书。
+
+<Callout type="info" title="不配 HTTPS 也能用，建议配">
+`WEBSITE_DOMAIN` 是 `http://` 地址时可以直接登录使用。代价是密码和会话 Cookie 明文传输，
+同一网段内能抓包的人可以冒用你的登录，操作会记在你的审计日志上。
+正式使用建议配上 HTTPS，内网用企业内部 CA 签发即可。
+</Callout>
+
+## 三种发证方式
+
+**Let's Encrypt**，适用于有公网域名的部署。
+
+```bash
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d sd.example.com
+```
+
+certbot 会自动修改 nginx 配置并安装续期定时器。前提是 80 端口能从公网访问（HTTP-01 校验），
+签发完成后关闭不影响使用，但会导致 60 天后的自动续期失败。
+
+续期失败是静默的，证书过期当天早上全员打不开页面，此前没有任何提示。安装当天就验证一次
+续期链路，并确认定时器已启用：
+
+```bash
+sudo certbot renew --dry-run
+systemctl list-timers | grep certbot
+```
+
+域名解析在别处、80 端口无法开放时才用 DNS-01（`--preferred-challenges dns`），
+需要 DNS 服务商提供对应插件。
+
+**企业内部 CA 签发**，内网部署的推荐做法。生成 CSR 交给内部 CA 签署：
+
+```bash
+openssl req -new -newkey rsa:2048 -nodes \
+  -keyout /etc/ssl/private/signaldesk.key \
+  -out /tmp/signaldesk.csr \
+  -subj "/CN=sd.example.com" \
+  -addext "subjectAltName=DNS:sd.example.com"
+```
+
+`subjectAltName` 必须填写。现代浏览器只校验 SAN 不校验 CN，只有 CN 的证书会被判为无效
+并报 `ERR_CERT_COMMON_NAME_INVALID`，而 `openssl verify` 校验是通过的。
+
+nginx 的 `ssl_certificate` 要指向完整链（服务器证书加中间 CA 证书），不是只有服务器证书。
+缺中间证书时浏览器能正常打开，因为浏览器会自行补全，但 `curl` 和其他系统调用 API 时会报
+`unable to get local issuer certificate`。拼接方式：
+
+```bash
+cat signaldesk.crt intermediate-ca.crt > /etc/nginx/ssl/sd.example.com.crt
+```
+
+**自签名证书**，仅用于临时验证。
+
+```bash
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout /etc/ssl/private/signaldesk.key \
+  -out /etc/ssl/certs/signaldesk.crt \
+  -subj "/CN=sd.example.com" \
+  -addext "subjectAltName=DNS:sd.example.com"
+```
+
+浏览器会拦一道，点继续访问可以进入。但告警上报方不会点继续：Zabbix、Wazuh 这类系统的
+HTTP 客户端遇到不受信任的证书直接报错，表现为 webhook 一条都进不来，
+且 SignalDesk 侧的失败计数不会增长，因为请求没有到达。任何需要接入外部系统的环境
+都应使用前两种方式。
+
+## 证书装好之后
+
+把 `.env` 里的三个访问地址改成 `https://` 开头。应用按 `WEBSITE_DOMAIN` 决定登录 Cookie 带不带
+`Secure`，邮件里的链接也用它拼。不改的话能登录，但 Cookie 不带 `Secure`。
+
+```ini
+API_DOMAIN=https://sd.example.com
+WEBSITE_DOMAIN=https://sd.example.com
+CORS_ORIGIN=https://sd.example.com
+```
+
+改完执行 `docker compose up -d`。之后只能通过 HTTPS 登录，`http://` 地址会登录不上，
+所以 nginx 要把 80 端口跳转到 443，见[反向代理](reverse-proxy)。
+
+## 验证
+
+检查证书链完整性。不带 `-servername` 会拿到默认站点的证书，看不出问题：
+
+```bash
+openssl s_client -connect sd.example.com:443 -servername sd.example.com </dev/null 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates
+```
+
+检查命令行能否验通。浏览器能打开不代表这条通：
+
+```bash
+curl -sS https://sd.example.com/api/health/ready
+```
+
+浏览器侧确认一次：登录后打开开发者工具的 Cookie 面板，会话 Cookie 应同时带
+`Secure` 和 `HttpOnly` 两个标记。缺 `Secure` 说明 `WEBSITE_DOMAIN` 还是 `http://` 地址。
+
+## 症状对照
+
+| 症状 | 原因 |
+|---|---|
+| 浏览器能开，`curl` 或告警源报 `unable to get local issuer certificate` | `ssl_certificate` 缺中间 CA 证书 |
+| `ERR_CERT_COMMON_NAME_INVALID` | 证书缺 `subjectAltName` |
+| `ERR_CERT_AUTHORITY_INVALID` | 自签名证书，或内部 CA 根证书未分发到客户端 |
+| 登录一直退回登录页 | `WEBSITE_DOMAIN` 已是 `https://`（或还是默认的 `localhost`），却在用 `http://` 访问 |
+| Cookie 面板里没有 `Secure` | `WEBSITE_DOMAIN` 仍是 `http://` 地址 |
+| 某天早上全员打不开 | Let's Encrypt 自动续期持续失败，从未验证过 |

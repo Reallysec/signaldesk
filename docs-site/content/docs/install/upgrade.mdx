@@ -1,0 +1,128 @@
+---
+title: 升级与回滚
+description: 升级、回滚，以及该备份什么
+---
+
+## 升级前
+
+先备份再升级，顺序不能调换。升级过程中会执行数据库迁移，迁移完成后旧版本代码未必还能
+读懂新的表结构。
+
+```shell
+cd /opt/signaldesk
+docker compose exec -T postgres pg_dump -U signaldesk signaldesk | gzip > backup-$(date +%F).sql.gz
+ls -lh backup-$(date +%F).sql.gz
+```
+
+`exec -T` 中的 `-T` 不能省略。省略后 Docker 会分配一个 TTY，输出中混入控制字符，
+备份文件大小看起来正常，恢复时报 `syntax error at or near`。
+
+记录当前版本，回滚时需要用到：
+
+```shell
+grep APP_IMAGE_TAG .env
+docker compose images app
+```
+
+完整的备份范围与恢复演练见[备份与恢复](/docs/operations/backup-restore)。
+
+## 升级
+
+三种方式任选：
+
+1. **后台一键更新**：以运维管理员登录，进入设置、在线更新，检查更新、下载并暂存、立即安装。
+   安装前会验证签名，重启约 20 秒。失败时没有执行过数据库迁移的会自动回滚。
+2. **重跑安装脚本**，`.env`、`data/`、`uploads/` 原样保留：
+
+   ```shell
+   curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | sudo bash
+   ```
+3. **手动换镜像**：编辑 `.env`，把 `APP_IMAGE_TAG` 改成目标版本，然后执行：
+
+   ```shell
+   docker compose pull app
+   docker compose up -d --no-deps app
+   docker compose logs -f app
+   ```
+
+断网主机先按[手动部署](container-install)取新版交付包，解压到安装目录并 `docker load`，再改 `APP_IMAGE_TAG`。
+
+日志中会先输出迁移执行情况，再输出服务启动行：
+
+```
+Applying migration `20260901120000_add_asset_criticality`
+SignalDesk API server running on http://localhost:3000
+```
+
+生产环境必须固定版本号。长期使用 `latest` 时无法回答「出问题那天运行的是哪个构建」，
+也无法确定某次重启是否更换了版本。
+
+二进制部署的升级步骤见[二进制部署](/docs/install/binary-install)。
+
+## 回滚
+
+<Callout type="warn" title="迁移不会自动回滚">
+镜像可以退回旧版本，数据库结构不会。新版本如果引入了破坏性迁移（删列、改类型、
+加非空约束），旧代码启动后会在读到该表时报错，且通常不是启动即报，
+而是某个具体功能被打开时才报。
+
+安全的回滚顺序是：停应用，恢复升级前的数据库备份，换回旧镜像，再启动。
+</Callout>
+
+```shell
+docker compose stop app
+
+# 先清空当前库，否则备份会与现有表冲突
+docker compose exec -T postgres psql -U signaldesk -d signaldesk \
+  -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+gunzip -c backup-2026-09-10.sql.gz \
+  | docker compose exec -T postgres psql -U signaldesk -d signaldesk -v ON_ERROR_STOP=1
+
+# 编辑 .env，把 APP_IMAGE_TAG 改回旧版本
+docker compose up -d app
+```
+
+恢复期间应用处于停止状态。只是想验证备份可用性时不要在生产上操作，
+按[备份与恢复](/docs/operations/backup-restore)的流程在另一台机器上演练。
+
+## 备份范围
+
+数据库只是其中一份。下面四项缺任何一项，恢复出来的都不是一套完整的系统。
+
+| 对象 | 内容 | 缺失后的表现 |
+|---|---|---|
+| PostgreSQL | 全部业务数据 | 工单、告警、配置全部丢失 |
+| `./uploads` | 附件与头像 | 工单记录存在，附件全部 404。`STORAGE_DRIVER=s3` 时在对象存储里 |
+| `./data` | 许可证激活状态 | 企业版需重新激活，反复占用绑机名额 |
+| `.env` | 全部密钥 | `JWT_SECRET` 丢失导致全员重新登录，数据库口令丢失导致连不上库 |
+
+`.env` 是明文密钥文件，不要与数据库备份放在同一个目录下。
+
+## 升级后的三项确认
+
+升级完成不等于升级成功，下面三项都通过才算。
+
+第一项，依赖连通：
+
+```shell
+curl -s localhost:3000/api/health/ready
+```
+
+第二项，队列没有堆积。worker 异常时界面表现正常，但 SLA 不再挂载、通知不再发出：
+
+```shell
+docker compose logs app | grep -iE 'worker|queue' | tail -20
+```
+
+第三项，实时推送仍然连通。打开工单列表，让另一人修改一条工单的状态，观察本端是否自动更新。
+不更新说明 SSE 断了，通常是反向代理配置在维护窗口内被其他变更覆盖，
+见[反向代理](reverse-proxy)。
+
+企业版还需确认许可证状态：以 `OPS_ADMIN` 登录，进入设置、许可证，状态应为 `ACTIVE`。
+变成 `INVALID` 说明主机指纹发生变化，处理方式见[版本与授权](/docs/editions)。
+
+## 跨多个版本升级
+
+一次跳到最新版是可行的，迁移会按顺序依次执行。但不要在同一个维护窗口内既跨大版本
+又改架构。单实例改多实例、本地存储改 S3、更换数据库主机，这类变更各自单独执行一次，
+出问题时才能定位到具体原因。

@@ -1,0 +1,10 @@
+[]
+access = read : [ * ], write : [ admin ]
+export = system
+
+[alert_actions/signaldesk]
+export = system
+
+[views/signaldesk_setup]
+access = read : [ admin ], write : [ admin ]
+export = none

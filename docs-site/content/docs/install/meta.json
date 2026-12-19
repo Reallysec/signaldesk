@@ -1,0 +1,11 @@
+{
+  "title": "安装部署",
+  "pages": [
+    "system-requirements",
+    "container-install",
+    "binary-install",
+    "reverse-proxy",
+    "https",
+    "upgrade"
+  ]
+}

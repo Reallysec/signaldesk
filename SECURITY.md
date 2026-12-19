@@ -20,7 +20,8 @@ Security fixes are made on the latest release. Please upgrade before reporting, 
 
 ## Scope
 
-In scope: the SignalDesk application as shipped in the delivery bundle, the default configuration
+In scope: the source code in this repository, the SignalDesk application as shipped in the delivery
+bundle, the default configuration
 `install.sh` generates, and the online update mechanism.
 
 Out of scope: deployments that changed the defaults insecurely (for example exposing the database
@@ -36,6 +37,6 @@ integrates with.
 `.env` 里的 `APP_IMAGE_TAG`）、复现步骤和影响。我们争取 3 个工作日内确认，并持续同步进展直到修复
 发布；除非你希望匿名，我们会在发布说明里致谢。
 
-安全修复发布在最新版本上。范围：交付包里的 SignalDesk 应用、`install.sh` 生成的默认配置、在线更新
+安全修复发布在最新版本上。范围：本仓库的源代码、交付包里的 SignalDesk 应用、`install.sh` 生成的默认配置、在线更新
 机制；不含以不安全方式改动默认值的部署（如把数据库或 Redis 暴露到网络、削弱生成的密钥）以及
 SignalDesk 所集成的第三方服务。

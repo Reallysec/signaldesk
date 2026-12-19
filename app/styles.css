@@ -1,0 +1,478 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Inter, self-hosted from @fontsource-variable/inter.
+ *
+ * Declared by hand rather than with `@import "@fontsource-variable/inter"`
+ * for two reasons. First, the fontsource package registers the family as
+ * "Inter Variable"; reui.io and the Next templates (via next/font) both serve
+ * it as "Inter", and a component copied between templates has to render
+ * identically, so the family name is aliased back here. Second, the bare
+ * import pulls every subset; these two blocks let the browser fetch only the
+ * range a page actually uses. Latin is preloaded from __root.tsx, latin-ext
+ * stays lazy.
+ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+/* Block order below is the order the shadcn CLI writes: @theme inline, then
+ * :root, then .dark, then @layer base. Reordering it means every `shadcn add`
+ * produces a diff. `--radius` deliberately stays out of @theme inline: putting
+ * it there shadows the :root value and makes the result depend on block order.
+ */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-invert-foreground: var(--invert-foreground);
+  --color-invert: var(--invert);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-info-foreground: var(--info-foreground);
+  --color-info: var(--info);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-destructive-foreground: var(--destructive-foreground);
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* The ReUI extended set. These nine come from individual component cssVars
+   * (alert.json, badge.json and friends), not from the base preset, so a
+   * `shadcn add` or an /init re-run WIPES them. Restore them after any CLI run
+   * that touches this file: a missing one renders transparent rather than
+   * throwing, so nothing tells you it went.
+   *
+   * ReUI's `*-foreground` means "readable text on a LIGHT TINT of that hue",
+   * which is why these are -900 in light and -600 in dark. It is not shadcn's
+   * "text on a solid fill". Substituting white makes badge/destructive-light
+   * invisible.
+   */
+  --destructive-foreground: var(--color-red-800);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-900);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-900);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-900);
+  --invert: var(--color-zinc-900);
+  --invert-foreground: var(--color-zinc-50);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --destructive-foreground: var(--color-red-600);
+  --success: var(--color-emerald-500);
+  --success-foreground: var(--color-emerald-600);
+  --info: var(--color-violet-500);
+  --info-foreground: var(--color-violet-600);
+  --warning: var(--color-yellow-500);
+  --warning-foreground: var(--color-yellow-600);
+  --invert: var(--color-zinc-700);
+  --invert-foreground: var(--color-zinc-50);
+}
+
+/* Unlayered on purpose, and it is the same cascade trick as the border rule
+ * below. These seven values are already declared in `@theme inline` above;
+ * repeating them here is what makes them survive the dev server.
+ *
+ * In dev, TanStack Start serves `/@tanstack-start/styles.css?routes=…`, and
+ * its collector walks the route's whole module graph — so this file's three
+ * `@import`s come back as modules of their own. The sheet is the compiled app
+ * CSS, then a SECOND full Tailwind compile from `tailwindcss/index.css`
+ * (banner at byte 243,122 of 436,779), then `shadcn/tailwind.css`. Copy 1
+ * carries Tailwind's STOCK `@theme`: same `@layer theme`, same `:root, :host`
+ * specificity, later in source order, so for the first ~350ms of every load
+ * the stock values win over ours. Twenty-five tokens collide; these seven are
+ * the ones that reach the screen.
+ *
+ * Measured over CDP on 2026-08-20, `/contacts`, sampling every rAF:
+ *
+ *     200.7ms  --font-sans = -apple-system, BlinkMacSystemFont, …
+ *              --radius-lg = 0.5rem        body = -apple-system, "system-ui", …
+ *     551.8ms  --font-sans = "Inter", …
+ *              --radius-lg = 0.625rem      body = Inter, ui-sans-serif, …
+ *
+ * The flip repaints 60,150px at [14,11,1410,788] — every glyph on the page,
+ * plus the logo tile and ~100 controls changing corner radius. That is the
+ * "page yangilansa qaltirayabdi" and "logo ni radiusi uzgarib qolyabdi" report.
+ *
+ * Restarting the dev server does NOT fix it: the sheet is 242,953 bytes with
+ * one copy on the very first request and 436,779 with three the moment the app
+ * has loaded once. Production has a single copy and was never affected.
+ *
+ * NOT redeclared here: `--tw-enter-*`, `--tw-exit-*`, `--tw-animation-*` and
+ * `--tw-ring-*`, which collide the same way but are `@property` registered
+ * initial values — a `:root` value would change animation behaviour rather
+ * than protect it, and none of them was visible in the capture.
+ */
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The default border colour lives in `utilities`, NOT `base`, and that is
+ * load bearing. It is also the ONLY thing this app does about the flash below:
+ * there is no per-element `border-border` guard anywhere in `app/features`,
+ * and none is wanted.
+ *
+ * Tailwind's own preflight sets `*{border:0 solid}` in `base`. In dev,
+ * TanStack Start serves `/@tanstack-start/styles.css?routes=…` carrying this
+ * compiled file TWICE (436,848 bytes; copy 0 at offset 108, copy 1 at
+ * 243,272), and copy 1 has the preflight but not one `border-color:
+ * var(--border)` rule — same layer, same `*` specificity, so source order
+ * decides and the later reset wins. Every element with a border width and no
+ * explicit colour then painted at `currentColor` for ~250ms on each load.
+ *
+ * Measured over CDP on 2026-08-19 by putting this block back in `base`: the
+ * dark-border scan goes from a peak of 1 element to a peak of 13 at
+ * `oklch(0.145 0 0)` over a 345ms window (190→535ms) — the app header's
+ * `border-b`, the sidebar container's `border-r`, and all 10 `<th>` of the
+ * Escalation Queue, which is exactly the report the owner filed. In
+ * `utilities` the peak is 1 (a logo tile that is dark by design) and the
+ * window never opens.
+ *
+ * `utilities` outranks `base` regardless of source order, so the duplicate
+ * cannot reach it, and `*` carries zero specificity so every real border
+ * utility (`border-red-500`, `border-transparent`, `border-border/40`) still
+ * wins inside the layer. That is why one line here covers the ~50 colourless
+ * border class strings across the vendored, CLI-owned primitives.
+ *
+ * Production was never affected: the built CSS has ONE copy, with preflight at
+ * bytes 8355/8434 and this rule last at 195455 — re-measured on the build of
+ * 2026-08-19, not carried over — and a screencast of `vite preview` shows both
+ * shell borders at `oklch(0.922 0 0)` in the very first painted frame.
+ */
+@layer utilities {
+  /* `::before, ::after` are here on purpose, and they were missing until
+   * 2026-08-20. Tailwind's preflight writes `*, ::before, ::after { border: 0
+   * solid }`, so a pseudo-element that takes a border WIDTH from a utility and
+   * no colour falls back to `currentColor` — the same dark-edge failure this
+   * rule exists to stop, on the one selector it did not cover. Today only
+   * `src/components/ui/avatar.tsx` has a pseudo border (`after:border
+   * after:border-border`, measured stable at `oklch(0.922 0 0)` across a full
+   * reload), so nothing in this tree changes; the selector now simply matches
+   * preflight's, which is what makes it hold for whatever gets added next. */
+  *,
+  ::before,
+  ::after {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/* The avatar's 1px rim must not depend on the photo behind it.
+ *
+ * `src/components/ui/avatar.tsx` draws it as
+ * `after:border after:border-border after:mix-blend-darken`
+ * (`dark:after:mix-blend-lighten`). The blend makes the rim's PAINTED colour a
+ * function of whatever is underneath, and what is underneath changes exactly
+ * once per load: the `bg-muted` initials disc is there first, then the photo
+ * covers it. So the rim is drawn at full strength against the pale disc and
+ * then blends away against the face — it flashes on and vanishes, and since
+ * the rim is the disc's outer edge, the avatar reads as briefly larger and
+ * then smaller. That is the owner's report of 2026-08-20, and it is why the
+ * box measured byte-stable in every instrument: the box never moved, only the
+ * rim's contrast did.
+ *
+ * Measured on `/contacts` with the avatar responses held back 2s over CDP, the
+ * rim painted red so it could be read off the pixels, sampling the disc edge
+ * every frame:
+ *
+ *     blend on    358ms redness=245  ->  2211ms 225 (sidebar) / 2236ms 123 (grid row)
+ *     blend off   848ms redness=255  ->  one state, no further change
+ *
+ * The owner confirmed the flash on screen from the red build before this
+ * landed. Fixed HERE and not in the primitive, which the shadcn CLI owns and
+ * the next `add` would overwrite. The `.dark` selector is repeated because
+ * `.dark .after\:mix-blend-lighten::after` carries (0,2,0) and a bare
+ * attribute selector would lose to it.
+ *
+ * `border-color: transparent` is a design decision, 2026-08-20, taken AFTER the
+ * blend was fixed and with both versions on screen: with the blend gone the
+ * rim was already stable at `oklch(0.922)`, so this is a design choice and not
+ * a second bug fix. Do not "restore" it — the rim reads as a hairline seam
+ * around a photo that already carries its own edge, and the one avatar that
+ * wants a visible boundary, the sidebar account chip, gets it from its own
+ * availability ring. The border WIDTH stays as the primitive ships it, so the
+ * disc's box is unchanged.
+ */
+/* The filter option list: a chosen row and a hovered row share one tint, and
+ * the list is not cut in half by a rule.
+ *
+ * `src/components/reui/filters.tsx` renders its options as
+ * `[...selected, separator, ...unselected]`, so a `border`-coloured line sat
+ * directly under the chosen row, and the row itself carried only
+ * `data-highlighted:bg-accent` — no standing mark but the check.
+ *
+ * SETTLED BY THE OWNER, 2026-08-21, choosing from four rendered alternatives
+ * after four blind passes had each been rejected: check-mark only, this, a
+ * lighter selected tint, and a leading accent bar. They picked this one and it
+ * is not to be re-litigated.
+ *
+ * It does mean two rows carry the tint whenever the pointer is in the list —
+ * the chosen one and the pointed-at one. That is a deliberate trade, not the
+ * bug it can look like: the check mark is what says which is chosen. The four
+ * passes are recorded here because three of them were me guessing at a cropped
+ * screenshot instead of asking which attribute was meant.
+ *
+ * Written here and not in the primitive: the filter primitives are CLI-owned.
+ *
+ * RE-POINTED AT v2, 2026-08-21. These rules first shipped against the v1
+ * `filters.tsx`, whose options were `[data-slot="dropdown-menu-checkbox-item"]`.
+ * Task #26 then swapped the whole family for ReUI's v2, which renders an option
+ * as `[data-slot="cascader-item"][role="option"]` — so every selector below
+ * matched nothing and the behaviour the owner had asked for silently went away
+ * with it. They spotted it and said so: "data-grid filter ni ichida bular bor
+ * edi eski xolatida". Confirmed in the DOM before rewriting.
+ *
+ * Still scoped to the option list, so no other dropdown is touched.
+ */
+@layer utilities {
+  /* 1. A chosen row is tinted, and stays tinted. Design decision,
+   *    picked from four rendered alternatives. v2 marks the choice with
+   *    `aria-selected`, where v1 used `data-checked`. */
+  [data-slot="cascader-item"][aria-selected="true"] {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  /* 2. A row under the pointer is tinted, from the pointer itself rather than
+   *    from the primitive's state. Painting off `data-highlighted` alone means
+   *    the tint can be both stale AND missing, because the primitive sets it on
+   *    enter and does not clear it. `:hover` is the browser's own fact and needs
+   *    no clearing. */
+  [data-slot="cascader-item"]:hover,
+  [data-slot="cascader-item"]:focus-visible {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  /* 3. And the stale one is blanked. This is the bug the owner reported —
+   *    "hover bolmasa bg qolib ketyabdi", a row lit with the cursor nowhere
+   *    near it. The chosen row is excluded so rule 1 survives. */
+  [data-slot="cascader-item"][data-highlighted]:not(:hover):not(
+      :focus-visible
+    ):not([aria-selected="true"]) {
+    @apply bg-transparent text-foreground;
+  }
+}
+
+@layer utilities {
+  [data-slot="avatar"]::after,
+  .dark [data-slot="avatar"]::after {
+    mix-blend-mode: normal;
+    border-color: transparent;
+  }
+
+  /* A resizable data grid fills its panel from the FIRST painted frame.
+   *
+   * ReUI ships two ways to spend the width a table's columns do not claim, and
+   * both of them are JavaScript. `--data-grid-fill-size` is measured from a
+   * ResizeObserver and written onto the viewport; `meta.autoSize` feeds that
+   * same number into a `setColumnSizing` commit so a real column swallows it.
+   * Either way the value cannot exist until the browser has laid the page out,
+   * so the server sends a table only as wide as its declared columns and the
+   * correction arrives after hydration. Captured frame by frame on the
+   * Escalation Queue: first paint at 136ms with the table 498px short of its
+   * 1626px panel, corrected at 361ms — a visible shrink-then-snap on every
+   * refresh, 900ms of it on the dev server. `@reui/data-grid-base-1` has it
+   * too; it is the mechanism, not this template.
+   *
+   * The grid already renders the right element to solve it without JS: an
+   * `aria-hidden` trailing column (`data-grid-table.tsx:513`). Giving it
+   * `width: 100%` in a fixed table layout makes it the one flexible column, so
+   * the browser hands it whatever the fixed columns leave — during layout, in
+   * the first frame, identically on the server-rendered markup and after
+   * hydration. Nothing to jump.
+   *
+   * `min-width: 100%` is the other half: without it the table is only
+   * `sum(columns)` wide and the fill column has no space to claim.
+   *
+   * What this preserves is the part the owner tested by hand: dragging a column
+   * edge still moves that column 1:1 and leaves its neighbours alone, because
+   * every real column keeps the exact px width the grid gives it. Filling the
+   * table with `w-full` instead was tried and reverted — it made the browser
+   * rescale every column on each pointer move, so neighbours shrank under the
+   * cursor and ReUI's drag indicator drifted away from it.
+   *
+   * `!important` on both: they override inline styles the grid writes itself.
+   * Non-resizable grids render no fill column, so this is a no-op for them.
+   */
+  col[data-slot="data-grid-table-fill-col"] {
+    width: 100% !important;
+  }
+  [data-slot="data-grid-table"] {
+    min-width: 100% !important;
+  }
+
+  /* A pinned column keeps the row's own background.
+   *
+   * The Escalation Queue pins its row-menu column to the end so that the grid's
+   * fill column lands BEFORE it and the `···` sits on the panel's right edge.
+   * ReUI paints pinned cells opaque for the case that matters to it — a column
+   * that stays put while the table scrolls sideways underneath — so the header
+   * came out `bg-muted` against transparent neighbours (a grey block at the top
+   * right, owner's report 2026-08-21) and the body cell came out solid white,
+   * which also hid the row's hover and zebra shading behind it.
+   *
+   * These tables do not scroll sideways at desktop widths — they are sized to
+   * their panel — so the opacity buys nothing and costs both effects.
+   *
+   * The inset rule goes with it. ReUI draws a 1px line down the pinned edge to
+   * show what the scrolled content passes under; with nothing scrolling it was
+   * just a vertical border on the row-menu column, in a grid whose standard
+   * look carries none. Design decision.
+   */
+  [data-slot="data-grid-table"] th[data-pinned],
+  [data-slot="data-grid-table"] td[data-pinned] {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+@layer base {
+  body {
+    /* Grayscale font smoothing, matching the ReUI reference and the shadcn
+     * default. Without it macOS and WebKit use subpixel smoothing, which
+     * renders text heavier: side navigation in particular reads bold by
+     * comparison with reui.io.
+     */
+    @apply bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* 演示头像（DiceBear notionists）是白底黑线稿，深色模式整张反色，不然是一枚白圆片 */
+.dark img[src^="/avatars/seed/"] {
+  filter: invert(1);
+}

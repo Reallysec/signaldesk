@@ -1,0 +1,169 @@
+---
+title: 容器安装
+description: 一条命令，或者手动部署
+---
+
+安装之前请先确认机器满足[系统需求](system-requirements)。
+
+部署由五个容器组成：`app`、`postgres`、`redis`，加上每日备份的 `pg-backup` 和执行后台一键更新的
+`updater`。数据库迁移在 `app` 容器启动时自动执行，不需要手工运行 migrate。
+
+## 一条命令装完
+
+适用于 x86_64 的 Linux 服务器，需要先装好 Docker Engine 24+ 和 compose 插件
+（`curl -fsSL https://get.docker.com | sh`）。
+
+```shell
+curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | sudo bash
+```
+
+脚本按下面的顺序执行，任一步失败都会停止并说明原因。
+
+| 阶段 | 动作 |
+|---|---|
+| 1 | 检查 Docker 与 compose 插件 |
+| 2 | 下载交付包并校验 sha256，解压到 `/opt/signaldesk` |
+| 3 | 加载镜像 |
+| 4 | 首次安装生成 `.env`（权限 600）：随机的数据库、Redis 口令和会话密钥，访问地址，管理员账号 |
+| 5 | `docker compose up -d`，最长等待 180 秒直到 `/api/health/ready` 就绪 |
+
+安装完成后脚本打印访问地址、管理员邮箱和密码。**密码只显示一次**，登录后请立即修改。
+
+![登录页](/img/signin.webp)
+
+再跑一遍同一条命令就是升级：`.env`、`data/`、`uploads/` 原样保留，只换新版本。
+
+可选参数跟在 `bash -s --` 后面，环境变量写在 `sudo` 后面：
+
+```shell
+curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh \
+  | sudo SIGNALDESK_URL=https://sd.example.com bash -s -- --dir /srv/signaldesk
+```
+
+| 参数或环境变量 | 默认值 | 用途 |
+|---|---|---|
+| `--version <x.y.z>` | 最新版 | 安装指定版本 |
+| `--dir <路径>` | `/opt/signaldesk` | 数据盘挂载在其他路径 |
+| `--download-only` | 无 | 只下载并校验，拷到断网主机手动部署 |
+| `SIGNALDESK_URL` | `http://<本机首个 IP>:3000` | 浏览器访问的地址，只在首次安装时写入 `.env` |
+| `SIGNALDESK_ADMIN_EMAIL` | `admin@example.com` | 首个管理员的邮箱 |
+
+## 手动部署
+
+适用于断网主机，或需要逐步确认每个环节的场景。命令都在安装目录里执行。
+
+**第 1 步，取文件和镜像。** 断网主机用交付包：在能上网的机器上下载，拷过去后解压并加载镜像。
+
+```shell
+# 能上网的机器
+curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | bash -s -- --download-only
+
+# 目标主机
+sha256sum -c SignalDesk-<版本>.tar.gz.sha256
+mkdir -p /opt/signaldesk && tar xzf SignalDesk-<版本>.tar.gz -C /opt/signaldesk --strip-components=1
+cd /opt/signaldesk
+docker load -i SignalDesk-images-<版本>.tar
+cp .env.example .env
+```
+
+能上网的主机也可以只取编排文件，镜像在启动时从 GHCR 拉取：
+
+```shell
+mkdir -p /opt/signaldesk && cd /opt/signaldesk
+BASE=https://raw.githubusercontent.com/reallysec/signaldesk/main
+curl -fsSL $BASE/docker-compose.release.yml -o docker-compose.yml
+curl -fsSL $BASE/deploy/bundle/.env.example -o .env
+```
+
+**第 2 步，填 `.env`。** 三个密钥用 `openssl rand -hex 32` 分别生成。首次启动还要填管理员账号，
+密码至少 10 位，不够长会在启动时报错。
+
+```ini
+DB_PASSWORD=
+REDIS_PASSWORD=
+JWT_SECRET=
+
+# 浏览器访问的地址，三项相同
+API_DOMAIN=http://192.0.2.10:3000
+WEBSITE_DOMAIN=http://192.0.2.10:3000
+CORS_ORIGIN=http://192.0.2.10:3000
+
+SEED_ON_BOOT=1
+SEED_ADMIN_EMAIL=you@example.com
+SEED_ADMIN_PASSWORD=
+```
+
+**第 3 步，建目录并启动。** 容器以 UID 65532 运行，`data` 和 `uploads` 要归它所有，
+否则附件和许可证状态写不进去。
+
+```shell
+chmod 600 .env
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads
+docker compose up -d
+docker compose logs -f app
+```
+
+看到下面这行表示后端已就绪：
+
+```
+SignalDesk API server running on http://localhost:3000
+```
+
+用填好的账号登录，然后把 `SEED_ON_BOOT` 改回 `0` 并删掉 `SEED_ADMIN_PASSWORD`。
+
+## `.env` 关键项
+
+改完执行 `docker compose up -d` 生效。`docker compose restart` 不会重新读取 `.env`。
+
+| 项 | 默认值 | 说明 |
+|---|---|---|
+| `API_DOMAIN` / `WEBSITE_DOMAIN` / `CORS_ORIGIN` | `http://localhost:3000` | 浏览器访问的地址，含协议、不带结尾斜杠。`install.sh` 会自动填写，换域名或上 HTTPS 时三项一起改 |
+| `APP_PORT` | `3000` | 宿主机端口。改了以后上面三项的端口也要跟着改 |
+| `TRUSTED_PROXY_HOPS` | `0` | 前置一层 nginx 时改为 1，否则限流按同一个来源 IP 计算 |
+| `JWT_SECRET` | 随机生成 | 修改后全部已登录用户失效 |
+| `DB_PASSWORD` | 随机生成 | 数据库初始化后不要改，改了会连不上 |
+| `APP_IMAGE_TAG` | 安装的版本 | 在线更新会自动改写 |
+| `RSTLIC_LICENSE_TOKEN` | 空 | 购买企业版后填入，空值即社区版。也可以在设置、许可证页面导入 |
+
+<Callout type="info" title="访问地址决定登录 Cookie">
+`WEBSITE_DOMAIN` 是 `http://` 地址时，登录 Cookie 不带 `Secure`，用 HTTP 就能登录；
+是 `https://` 地址时带 `Secure`，只能通过 HTTPS 登录。留着默认的 `localhost` 不改，
+从其他机器用 HTTP 访问会登录不上：密码正确，却又回到登录页。
+</Callout>
+
+`DB_PASSWORD`、`REDIS_PASSWORD`、`JWT_SECRET` 没填时 compose 直接拒绝启动，避免用弱口令把服务跑起来。
+AI 模型、邮件、SIEM 接入不走环境变量，登录后在界面里配置，加密保存。
+
+## 部署后验证
+
+```shell
+docker compose ps
+curl -s localhost:3000/api/health/ready
+```
+
+```json
+{"status":"ready","checks":{"database":{"status":"healthy","latency":2},"redis":{"status":"healthy","latency":1}}}
+```
+
+`/api/health/ready` 会实际检查数据库和 Redis，任一不通返回 503，适合作为负载均衡的就绪探针。
+`/api/health` 只表示进程还在运行，始终返回 200，且不检查 Redis。
+
+## 数据位置、升级与卸载
+
+| 位置 | 内容 |
+|---|---|
+| 数据卷 `pg_data`、`redis_data` | 数据库与队列 |
+| `./uploads` | 附件和头像 |
+| `./data` | 许可证激活状态、在线更新暂存 |
+| `./backups` | `pg-backup` 的每日数据库备份，默认保留 30 天 |
+| `./.env` | 全部密钥与配置 |
+
+升级见[升级与回滚](upgrade)，备份见[备份与恢复](/docs/operations/backup-restore)。
+
+```shell
+docker compose down          # 停止服务，保留数据
+docker compose down -v       # 同时删除数据库和队列，不可恢复；目录里的文件不受影响
+```
+
+想先看有数据的界面，可以在**试用环境**的 `.env` 里加 `SEED_SAMPLES=1`，连同 `SEED_ON_BOOT=1` 启动一次，
+会灌入一批示例工单、告警和分析师账号。这些账号的口令是公开的，不要在正式环境使用。

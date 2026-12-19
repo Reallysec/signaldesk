@@ -1,0 +1,19 @@
+# gitleaks 配置：默认规则全开，只放行已知的测试占位值。
+# 用法（本机没装 gitleaks 时用 Docker）：
+#   docker run --rm -v "<目录>:/scan" zricethezav/gitleaks:latest dir /scan --config /scan/.gitleaks.toml
+title = "SignalDesk"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "测试里的 JWT 占位密钥（tests/server/*.test.ts 的 process.env.JWT_SECRET ||= ...），不是真密钥"
+regexes = ['''^test-jwt-secret-at-least-32-chars-long-x+$''']
+
+[[allowlists]]
+description = "脱敏测试：整份文件都是故意喂给脱敏器的假密钥（假 JWT、假 token、截断的假私钥头、AWS 官方示例 key），不是真密钥"
+paths = ['''(^|/)tests/server/soc-masking\.test\.ts$''']
+
+[[allowlists]]
+description = "docs/alert-ingestion.md 的 curl 示例里的 Idempotency-Key：随手写的 UUID，不是凭据"
+regexes = ['''^3f6c1e52-8a4b-4f0e-9d2a-6b1c7e8f9a01$''', '''^9b2d4a17-5c3e-4e8f-a1b6-0c7d2e9f4a35$''']

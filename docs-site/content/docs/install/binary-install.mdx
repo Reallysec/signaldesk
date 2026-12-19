@@ -1,0 +1,172 @@
+---
+title: 二进制部署
+description: 不用 Docker 时的手动部署方式
+---
+
+适用于不允许运行容器的环境，或者 PostgreSQL、Redis 已有现成集群实例、不想再起一套的场景。
+
+<Callout type="info" title="先确认确有必要">
+[容器安装](container-install)少四五个手工步骤，升级只需更换镜像标签。二进制部署要自行
+负责 PostgreSQL、Redis、Node 版本、进程守护和日志轮转，这些环节出问题时的排查成本
+高于省下的容器开销。
+</Callout>
+
+## 一、依赖服务
+
+**PostgreSQL 16。** 数据库属主必须是应用使用的账号。用只有 `GRANT` 权限的账号跑迁移，
+会在建表阶段失败在某一条 `ALTER TABLE` 上，此时前面几十条迁移已经执行完成，
+数据库处于半迁移状态，比一开始就失败更难处理。
+
+```bash
+sudo apt update
+sudo apt install -y postgresql-16
+
+sudo -u postgres psql <<SQL
+CREATE USER signaldesk WITH PASSWORD '你的数据库密码';
+CREATE DATABASE signaldesk OWNER signaldesk;
+GRANT ALL PRIVILEGES ON DATABASE signaldesk TO signaldesk;
+SQL
+```
+
+验证连通性：
+
+```bash
+psql "postgresql://signaldesk:你的数据库密码@localhost:5432/signaldesk" -c "SELECT version();"
+```
+
+**Redis 7。** 编辑 `/etc/redis/redis.conf`，设置 `requirepass` 并确认 `bind 127.0.0.1`。
+装在有公网 IP 的机器上时，默认配置下一个可被外部连接的 Redis 是整个部署最薄弱的环节。
+
+```bash
+sudo apt install -y redis-server
+sudo sed -i 's/^# requirepass .*/requirepass 你的Redis密码/' /etc/redis/redis.conf
+sudo systemctl restart redis
+redis-cli -a '你的Redis密码' ping    # 期望 PONG
+```
+
+**Node.js 24 LTS（最低 22.12）。** 20 及以下版本不受支持。用 nvm 安装时注意 systemd 或 PM2 的运行
+用户能否读到同一份 Node，手动能启动但开机自启失败基本都是这个原因。
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.0/install.sh | bash
+source ~/.bashrc
+nvm install 24 && nvm use 24
+node -v    # 期望 v24.x
+```
+
+## 二、配置
+
+```bash
+git clone https://github.com/reallysec/signaldesk.git /opt/signaldesk
+cd /opt/signaldesk
+npm ci
+cp .env.example .env
+```
+
+用 `npm ci` 而非 `npm install`。前者严格按 `package-lock.json` 安装，后者可能升级某个
+次要依赖，使生产环境与测试过的版本不一致。
+
+按实际环境填写，访问地址的三项取值相同：
+
+```ini
+DATABASE_URL="postgresql://signaldesk:你的数据库密码@localhost:5432/signaldesk"
+REDIS_URL="redis://:你的Redis密码@localhost:6379"
+
+# openssl rand -hex 32
+JWT_SECRET=<32 位以上随机串>
+
+NODE_ENV=production
+PORT=3000
+
+# 三项取值必须相同，且与浏览器地址栏完全一致（含协议与端口）
+API_DOMAIN=https://sd.example.com
+WEBSITE_DOMAIN=https://sd.example.com
+CORS_ORIGIN=https://sd.example.com
+
+# nginx 后面必须设为 1，否则限流按同一个来源 IP 计算
+TRUSTED_PROXY_HOPS=1
+```
+
+`WEBSITE_DOMAIN` 填 `https://` 却用 `http://` 访问时，浏览器会丢弃登录 Cookie，表现为密码正确却退回登录页。
+没有 HTTPS 就填 `http://` 地址。
+
+`NODE_ENV=production` 必须显式设置。不设置时按开发模式运行：后端不托管前端页面，
+`JWT_SECRET` 缺失或过短也不会拒绝启动，而是每次重启换一个随机密钥，所有人都要重新登录。
+
+## 三、构建与启动
+
+用 `migrate deploy` 而非 `migrate dev`。后者在检测到 schema 漂移时会重置数据库，
+在生产上执行一次即造成数据丢失。
+
+```bash
+npm run db:generate            # 生成 Prisma Client
+npx prisma migrate deploy      # 执行数据库迁移
+npm run build                  # 构建前端与后端
+```
+
+产物有两份：`dist/` 是前端静态文件，由后端一并托管，不需要另配 nginx 静态目录；
+`dist-server/index.js` 是后端入口。
+
+创建第一个管理员，密码至少 10 位。这一步同时建好默认租户、角色和 P1 至 P4 的 SLA 规则：
+
+```bash
+NODE_ENV=production SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='你的管理员密码' npm run db:seed
+```
+
+进程守护用 PM2：
+
+```bash
+npm install -g pm2
+pm2 start dist-server/index.js --name signaldesk --node-args="--env-file=.env"
+pm2 save
+pm2 startup
+```
+
+`pm2 startup` 只打印一条需要 root 执行的命令，本身不生效。很多部署在这里以为已经配好，
+机器重启后服务没起来，原因是那条命令没执行，或者 `pm2 save` 被遗漏。
+
+日志轮转需单独安装，否则 `~/.pm2/logs` 会持续增长直至写满磁盘：
+
+```bash
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 100M
+pm2 set pm2-logrotate:retain 14
+```
+
+验证部署，数据库和 Redis 都返回 `healthy` 才算通：
+
+```bash
+curl -s http://localhost:3000/api/health/ready
+pm2 status
+```
+
+接下来配置[反向代理](reverse-proxy)与 [HTTPS](/docs/install/https)。
+
+## 四、升级
+
+顺序不能调换：先构建，再迁移，最后重启。迁移需要在旧进程仍在运行时完成，
+新代码启动时表结构已经就位。
+
+```bash
+cd /opt/signaldesk
+git pull
+npm ci
+npm run build
+npx prisma migrate deploy
+pm2 restart signaldesk
+```
+
+升级前的备份与回滚流程见[升级与回滚](upgrade)。
+
+## 与容器部署的差异
+
+| 项 | 容器 | 二进制 |
+|---|---|---|
+| 迁移执行时机 | 容器启动时自动 | 手工 `prisma migrate deploy` |
+| 附件默认位置 | 安装目录的 `./uploads` | `./uploads`，由 `STORAGE_LOCAL_ROOT` 指定 |
+| 许可证状态目录 | 安装目录的 `./data/license` | `./data/license`，由 `RSTLIC_DATA_DIR` 指定 |
+| 进程守护 | Docker restart 策略 | PM2 或 systemd |
+| 日志轮转 | Docker logging driver | pm2-logrotate |
+
+`./data/license` 被清空后，每次重启都会当作一次全新激活，反复占用绑机名额。
+部署脚本中如有 `rm -rf` 清理步骤，需要把该目录排除在外，并确保它随应用一起备份。

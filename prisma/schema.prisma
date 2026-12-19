@@ -1,0 +1,2803 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// 租户 & 用户 & 权限
+// ============================================================
+
+model Tenant {
+  id          String       @id @default(cuid())
+  name        String
+  displayName String?
+  description String?
+  logo        String?
+  type        TenantType   @default(INTERNAL)
+  status      TenantStatus @default(ACTIVE)
+
+  contactEmail String?
+  contactPhone String?
+  contactName  String?
+
+  // 功能开关
+  enableAiSummary      Boolean @default(true)
+  enableMcpQueries     Boolean @default(true)
+  enableAutoAssignment Boolean @default(true)
+  enableSlaTracking    Boolean @default(true)
+  enableSiemSync       Boolean @default(true)
+  enforce2FA           Boolean @default(false)
+  /// 工单的记录可见范围（5-3）：TENANT = 全租户可见（默认，与本次改动前逐字相同）；
+  /// GROUP = 分析师只看得到本组 / 自己经手的工单。
+  /// why 默认 TENANT：SOC 的日常是协作研判，一上来就按组切开会打断现有工作方式；
+  /// 需要按组隔离的是「一个平台服务多个互不可见的业务线」那类客户，由他们显式开启。
+  /// 管理层（SOC_MANAGER / OPS_ADMIN）不受此开关约束 —— 见 services/access-scope.ts。
+  ticketVisibility     String  @default("TENANT")
+
+  /// 关单是否必须先有通过的审批（5-2）。
+  /// 默认 false —— 打开前所有租户的关单行为与本次改动前**逐字相同**，
+  /// 不会有人某天早上发现工单突然关不掉了。
+  requireCloseApproval Boolean @default(false)
+
+  // 配额
+  maxUsers            Int @default(100)
+  maxTicketsPerMonth  Int @default(10000)
+  maxMcpQueriesPerDay Int @default(1000)
+
+  settings Json @default("{}")
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  users                User[]
+  tickets              Ticket[]
+  alerts               Alert[]
+  roles                Role[]
+  userGroups           UserGroup[]
+  slaRules             SlaRule[]
+  assignmentRules      AssignmentRule[]
+  automationRules      AutomationRule[]
+  notificationChannels NotificationChannel[]
+  notifications        Notification[]
+  assets               Asset[]
+  knowledgeArticles    KnowledgeArticle[]
+  playbooks            Playbook[]
+  auditLogs            AuditLog[]
+  reports              Report[]
+  reportSchedules      ReportSchedule[]
+  favorites            Favorite[]
+  aiConfigs            AIConfig[]
+  ssoConfigs           SSOConfig[]
+  apiKeys              ApiKey[]
+  webhookConfigs       WebhookConfig[]
+  mcpQueries           McpQuery[]
+  queryTemplates       QueryTemplate[]
+  ticketTemplates      TicketTemplate[]
+  approvals            Approval[]
+  problems             Problem[]
+  changes              ChangeRequest[]
+  ticketSurveys        TicketSurvey[]
+  ticketWorklogs       TicketWorklog[]
+  ticketWatchers       TicketWatcher[]
+  recurringTickets     RecurringTicket[]
+  announcements        Announcement[]
+  inboundMailboxes     InboundMailbox[]
+
+  @@index([status])
+  @@index([type])
+}
+
+enum TenantType {
+  INTERNAL
+  CUSTOMER
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  TRIAL
+  EXPIRED
+}
+
+model User {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  username String
+  email    String
+  password String
+  name     String
+  avatar   String? @default("/brand/rst-mark.svg")
+  phone    String?
+
+  role        UserRole
+  permissions String[]   @default([])
+  status      UserStatus @default(ACTIVE)
+  isActive    Boolean    @default(true)
+
+  // 分组（成员关系唯一真源：按组名匹配 UserGroup.name）
+  assignmentGroups String[] @default([])
+  primaryGroup     String?
+
+  // 技能
+  skills          Json     @default("[]") // UserSkill[]
+  specializations String[] @default([])
+
+  // 工作量
+  // 没有 currentWip 列 —— 在手量一律用 countOpenTicketsByAssignee() 从 Ticket 表
+  // 实时统计。曾经有过这个列，只在自动分派时 +1、任何地方都不 -1，累积后把所有
+  // 分析师判成「已满」让自动分派静默停摆，是个只增不减的坏列。
+  maxWip         Int       @default(10)
+  lastAssignedAt DateTime?
+
+  // 排班
+  /// 不带 timezone：@default 只能写死值，写死东八区会让海外新建的账号排班整体错 8 小时。
+  /// 缺失时 isOnDuty() 回落到 DEFAULT_TIMEZONE（server/lib/locale.ts）。
+  workSchedule Json @default("{\"workDays\":[1,2,3,4,5],\"startTime\":\"09:00\",\"endTime\":\"18:00\"}")
+
+  availableForAssignment Boolean @default(true)
+
+  // 通知偏好
+  emailNotifications Boolean @default(true)
+  pushNotifications  Boolean @default(true)
+
+  // 绩效
+  totalTicketsHandled      Int   @default(0)
+  avgResolutionTimeMinutes Float @default(0)
+  slaComplianceRate        Float @default(100)
+
+  // 登录
+  lastLoginAt DateTime?
+  lastLoginIp String?
+
+  // 2FA
+  totpSecret        String?
+  totpEnabled       Boolean   @default(false)
+  backupCodes       String[]  @default([])
+  twoFactorVerified Boolean   @default(false)
+  lastTwoFactorAt   DateTime?
+
+  // 密码重置
+  passwordResetToken     String?
+  passwordResetExpiresAt DateTime?
+
+  // 会话令牌版本 —— 改密/重置密码时自增，使所有旧 access/refresh token 立即失效
+  tokenVersion Int @default(0)
+
+  // 用户偏好（JSON 存储）
+  preferences Json @default("{}")
+
+  // SSO 身份来源 —— 这条账号是哪个身份源建的、在那边的稳定标识是什么。
+  // why 不靠邮箱认人：邮箱会改（改名、换域），而 LDAP 的 entryDN / OIDC 的 sub /
+  // 飞书的 union_id 不会。没有这个锚点，改一次邮箱就多一个重复账号；
+  // 也无法把「目录里已停用」的判断限制在目录管的那批账号上（见 ldap-sync.worker）。
+  ssoProvider String? // SSOProviderType 的字符串形式，本地账号为 null
+  ssoSubject  String?
+  ssoConfigId String?
+  ssoSyncedAt DateTime?
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  assignedTickets Ticket[]        @relation("TicketAssignee")
+  createdTickets  Ticket[]        @relation("TicketCreator")
+  closedTickets   Ticket[]        @relation("TicketCloser")
+  notifications   Notification[]
+  favorites       Favorite[]
+  worklogs        TicketWorklog[]
+  watching        TicketWatcher[]
+  auditLogs       AuditLog[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, username])
+  @@unique([tenantId, ssoProvider, ssoSubject])
+  @@index([tenantId, role])
+  @@index([tenantId, status])
+  @@index([tenantId, isDeleted, isActive])
+  @@index([tenantId, availableForAssignment])
+  @@index([tenantId, lastAssignedAt])
+  // 同步任务按「某个身份源管的所有账号」取集合，这是它唯一的查询形状
+  @@index([ssoProvider, ssoConfigId])
+}
+
+enum UserRole {
+  L1_ANALYST
+  L2_ANALYST
+  L3_EXPERT
+  SOC_MANAGER
+  OPS_ADMIN
+  CUSTOMER_USER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+  SUSPENDED
+}
+
+model Role {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name         String
+  description  String?
+  permissions  Json    @default("[]") // Permission[]
+  isSystemRole Boolean @default(false)
+  isActive     Boolean @default(true)
+  userCount    Int     @default(0)
+  metadata     Json    @default("{}")
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, isSystemRole])
+  @@index([tenantId, isDeleted])
+}
+
+model UserGroup {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name                   String
+  description            String?
+  type                   GroupType @default(CUSTOM)
+  // 没有 memberIds 列 —— 成员关系的唯一真源是 User.assignmentGroups（按组名匹配）。
+  // why：两处各存一份必然漂移（改了一边忘了另一边），而派工引擎、SLA 升级规则、
+  // 工单的 assignmentGroup 全都按**组名**匹配，用户侧那份改不掉。与其维护双写，
+  // 不如让这张表只负责组级配置（组长/技能/WIP 上限/可派工开关）。
+  managerId              String?
+  // 升级链路的目标级别（1/2/3）。原先靠组名前缀 `l{n}-` 约定，现在显式化 ——
+  // why：约定改不动名字就改不了级别，且曾与 Team.escalationLevel 重复建模。
+  escalationLevel        Int?
+  skills                 String[]  @default([])
+  responsibleCustomers   String[]  @default([])
+  isActive               Boolean   @default(true)
+  // 同 User：在手量实时统计，不落列
+  maxWip                 Int       @default(0)
+  availableForAssignment Boolean   @default(true)
+  permissions            String[]  @default([])
+  metadata               Json      @default("{}")
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, type])
+  @@index([tenantId, isDeleted])
+  @@index([tenantId, escalationLevel])
+}
+
+enum GroupType {
+  ASSIGNMENT
+  FUNCTIONAL
+  CUSTOM
+}
+
+// ============================================================
+// 工单系统
+// ============================================================
+
+model Ticket {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  /// 工单编号在**租户内**唯一，不是全局唯一。
+  /// 编号由 TicketCounter(tenantId, dateStr) 生成，本就是租户维度的序号；
+  /// 原先声明成全局 @unique，导致第二个租户当月的第一张工单直接撞约束建不出来
+  /// （两边都会算出 TKT-YYYYMM-000001）。约束跟着领域走，与 Alert 的
+  /// @@unique([tenantId, alertId]) 保持同一套口径。
+  ticketNumber String
+  title        String
+  description  String
+  source       TicketSource
+  priority     TicketPriority
+  status       TicketStatus   @default(NEW)
+
+  // 分配
+  assignmentGroup       String?
+  assigneeId            String?
+  assignee              User?   @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  assignmentExplanation Json? // { strategy, matchedRules[], candidateScores, selectedReason }
+
+  // 告警关联
+  relatedAlertIds  String[] @default([])
+  alertFingerprint String?
+
+  /// 受影响资产（CMDB 关联）。
+  /// why 数组列而不是关联表：与同一模型里的 relatedAlertIds / tags 保持一套做法，
+  /// Postgres 数组列配 GIN 索引正反查都走得动，省一张表和一次 join。
+  /// 关联的元数据（谁关的、何时、自动还是手动）写进 TicketTimeline，不塞进这里 ——
+  /// 一旦要带元数据就该升级成关联表，届时再迁。
+  assetIds String[] @default([])
+
+  // SLA
+  slaStatus Json? // { firstResponseDue, firstResponseAt, ..., breached, breachedNodes[], pausedAt, totalPausedMs }
+  slaRuleId String?
+
+  // AI
+  aiSummary            String?
+  aiSummaryGeneratedAt DateTime?
+
+  // 级别
+  currentLevel String? // L1/L2/L3
+
+  // 客户
+  customerId   String?
+  customerName String?
+
+  // 分类
+  tags        String[] @default([])
+  category    String?
+  subcategory String?
+
+  // 元数据
+  createdById String?
+  createdBy   User?   @relation("TicketCreator", fields: [createdById], references: [id])
+  closedById  String?
+  closedBy    User?   @relation("TicketCloser", fields: [closedById], references: [id])
+
+  /// 最近一次进入终态(RESOLVED/CLOSED)的时刻 —— 「每日处理量」的事实源。
+  /// why 加这一列而不是扫 TicketTimeline：TicketTimeline 没有 tenantId、也没有
+  /// (action, createdAt) 索引，按 action='STATUS_CHANGED' 反查必须回连 Ticket 表做
+  /// 租户隔离，且随时间线只增不删地全表扫 —— 负载看板每次刷新都付这个代价。
+  /// why 不复用 updatedAt：任何后续编辑(补注释、改标签)都会把它刷新，日粒度直接漂。
+  /// 重开后再次结案会覆盖成新的时刻，语义是「最近一次结案」。
+  resolvedAt DateTime?
+
+  /// 结案码：人工关单（RESOLVED/CLOSED）必填，系统自动关闭写系统码（AUTO_*）。
+  /// why 单独一列而不塞 customFields：误报率、AI-人工一致率都按它聚合，要能建索引、做 GROUP BY。
+  /// 旧数据为空；重开时清空，再次结案重新判定。
+  closureCode ClosureCode?
+  /// 结案说明（可选，给人看）
+  closureNote String?
+  /// 结案说明是谁写的：open_api / ai / system / user。沿用旧说明时沿用旧来源；空 = 存量数据，进客户群前一律按机器写的清洗
+  closureNoteSource String?
+
+  rawPayload   Json?
+  templateId   String?
+  customFields Json    @default("{}")
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  timeline    TicketTimeline[]
+  escalations TicketEscalation[]
+  relations   TicketRelation[]   @relation("SourceTicket")
+  relatedBy   TicketRelation[]   @relation("TargetTicket")
+  attachments Attachment[]
+  mcpQueries  McpQuery[]
+  comments    TicketComment[]
+  survey      TicketSurvey?
+  worklogs    TicketWorklog[]
+  watchers    TicketWatcher[]
+  followups   TicketFollowup[]
+
+  @@unique([tenantId, ticketNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, priority])
+  @@index([tenantId, assigneeId])
+  @@index([tenantId, assigneeId, resolvedAt])
+  @@index([tenantId, assignmentGroup])
+  /// 「按资产查历史工单」的唯一查询形状。GIN 的理由同 Asset.ipAddresses。
+  @@index([assetIds(ops: ArrayOps)], type: Gin)
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, status, priority, createdAt(sort: Desc)])
+  @@index([tenantId, isDeleted, status])
+  @@index([tenantId, tags])
+  @@index([tenantId, category, subcategory])
+  @@index([tenantId, source])
+  /// 升级策略巡检的查询形状：某租户某 SLA 规则下的未结单
+  @@index([tenantId, slaRuleId, status])
+  @@index([alertFingerprint])
+  /// 运营指标按结案时刻落窗（MTTR、误报率、结案码分布）
+  @@index([tenantId, resolvedAt])
+  /// 开放接口增量拉取（GET /api/open/tickets）按 (updatedAt, id) 翻页的范围扫描
+  @@index([tenantId, updatedAt, id])
+}
+
+enum TicketStatus {
+  NEW
+  TRIAGE
+  IN_PROGRESS
+  PENDING
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+/// 工单结案码。前六个是人工判定，AUTO_* 只由系统路径写入（人工接口拒收）
+enum ClosureCode {
+  /// 真实事件
+  TRUE_POSITIVE
+  /// 真实但无害 / 授权行为
+  BENIGN_TRUE_POSITIVE
+  /// 误报
+  FALSE_POSITIVE
+  DUPLICATE
+  /// 运维类故障已恢复
+  OPS_RESOLVED
+  NO_ACTION_NEEDED
+  /// 系统：告警恢复后自动关闭
+  AUTO_RECOVERED
+  /// 系统：自动化规则、AI 自动结案等无人值守路径
+  AUTO_CLOSED
+}
+
+enum TicketPriority {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum TicketSource {
+  SIEM
+  API
+  MANUAL
+  CUSTOMER
+}
+
+model TicketTimeline {
+  id       String @id @default(cuid())
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  action          String
+  description     String
+  performedById   String?
+  performedByName String?
+  metadata        Json?
+  isAutomatic     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([ticketId, createdAt(sort: Desc)])
+}
+
+/// 工单升级历史：手动升级、SLA 违约自动升级、升级策略（SlaRule.escalations 新格式）三种来源共用。
+model TicketEscalation {
+  id       String @id @default(cuid())
+  /// 迁移时按 Ticket 回填；查询升级历史时直接按租户过滤，不必回连 Ticket
+  tenantId String
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  fromLevel      String
+  toLevel        String
+  fromAssigneeId String?
+  toAssigneeId   String?
+  reason         String
+  isAutomatic    Boolean @default(false)
+  slaNode        String?
+
+  // ---- 升级策略（policy）专用，手动 / 违约升级时为空 ----
+  /// 触发时工单挂的 SLA 规则与规则里的级别 ID —— 两者加 ticketId 构成幂等键：同一级只触发一次。
+  /// why 带上 slaRuleId：改优先级重挂规则后，新规则的级别应当重新起算，不能被旧规则的同 ID 挡住。
+  slaRuleId      String?
+  policyStepId   String?
+  /// 触发条件快照 { trigger, afterMinutes?, slaNode?, percent? }
+  trigger        Json?
+  /// 实际执行的动作 { notifiedUserIds, telegram, priority{from,to}, reassign{...} }
+  actions        Json?
+  fromGroup      String?
+  toGroup        String?
+  /// 「升级后不能无人负责」触发兜底时的原因（如 GROUP_NO_ACTIVE_MEMBERS），没兜底为空
+  fallbackReason String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([ticketId, slaRuleId, policyStepId])
+  @@index([ticketId])
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+model TicketRelation {
+  id             String @id @default(cuid())
+  sourceTicketId String
+  sourceTicket   Ticket @relation("SourceTicket", fields: [sourceTicketId], references: [id], onDelete: Cascade)
+  targetTicketId String
+  targetTicket   Ticket @relation("TargetTicket", fields: [targetTicketId], references: [id], onDelete: Cascade)
+
+  relationType TicketRelationType
+  createdById  String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([sourceTicketId, targetTicketId, relationType])
+}
+
+enum TicketRelationType {
+  BLOCKS
+  BLOCKED_BY
+  RELATES_TO
+  DUPLICATES
+  DUPLICATED_BY
+  PARENT_OF
+  CHILD_OF
+}
+
+model TicketComment {
+  id       String @id @default(cuid())
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  content    String
+  authorId   String?
+  authorName String?
+  /// 列默认值保持 false 不改（改要迁移）：所有写入路径都显式赋值 —— 评论接口按角色定默认
+  /// （内部人员默认 true、报单人恒 false）、邮件回信按发件人判定、自动化按规则配置
+  isInternal Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ticketId, createdAt(sort: Desc)])
+}
+
+model Attachment {
+  id       String @id @default(cuid())
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  filename       String
+  mimeType       String
+  size           Int
+  path           String
+  uploadedById   String?
+  uploadedByName String?
+
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+model TicketTemplate {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name          String
+  description   String?
+  category      String
+  defaultValues Json    @default("{}")
+  customFields  Json    @default("[]")
+
+  createdById   String?
+  createdByName String?
+  isActive      Boolean @default(true)
+  isShared      Boolean @default(false)
+  usageCount    Int     @default(0)
+
+  /// 服务目录（5-5）。
+  /// why 复用模板而不是新建 ServiceCatalogItem 表：一个目录项就是「一种可提交的
+  /// 工单类型」，与模板是同一个东西 —— 模板已经带了 defaultValues / customFields，
+  /// 正是目录项需要的全部内容。另起一张表会立刻产生「模板和目录项谁是真源」的问题。
+  catalogVisible Boolean @default(false)
+  catalogOrder   Int     @default(0)
+  /// lucide 图标名，目录卡片用；认不出来时前端回落到默认图标
+  icon           String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, category])
+  @@index([tenantId, isActive])
+  @@index([tenantId, catalogVisible, catalogOrder])
+}
+
+// ============================================================
+// 告警系统
+// ============================================================
+
+model Alert {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  alertId         String
+  externalAlertId String
+  sourcePlatform  AlertSourcePlatform
+  title           String
+  description     String?
+  severity        AlertSeverity
+  status          AlertStatus         @default(NEW)
+
+  fingerprint     String
+  occurrenceCount Int       @default(1)
+  firstOccurrence DateTime?
+  lastOccurrence  DateTime?
+
+  ticketId     String?
+  ticketNumber String?
+
+  rawPayload Json @default("{}")
+  /// 报文顶层 ai 字段里的结构化 AI 结论，宽松校验后的规整版本（services/alert-ai.ts）；没带或全不可用为空。
+  /// 去重计数时带了新的 ai 就覆盖成最近一次的
+  aiInsight  Json?
+
+  // IOC 指标
+  sourceIps String[] @default([])
+  destIps   String[] @default([])
+  usernames String[] @default([])
+  hostnames String[] @default([])
+
+  // 规则
+  ruleName String?
+  ruleId   String?
+
+  // MITRE
+  mitreTactics    String[] @default([])
+  mitreTechniques String[] @default([])
+
+  tags        String[] @default([])
+  category    String?
+  subcategory String?
+
+  // SIEM 同步
+  closedInSiem   Boolean   @default(false)
+  closedInSiemAt DateTime?
+  siemCloseError String?
+  // 每次触发对应的 Splunk 引用 [{sid?, eventId?, at, row?}]，去重时追加、最多 200 条（见 alert-normalize.ts SiemRef）
+  siemRefs       Json      @default("[]")
+
+  // 处理
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolution     String?
+
+  alertTime  DateTime
+  receivedAt DateTime?
+  webhookId  String?
+
+  /// 压制：不为空 = 这条告警入库了但没建单，值是原因
+  /// MAINTENANCE（维护窗口）/ SILENCE（静默规则）/ SEVERITY_THRESHOLD（低于建单严重度）/ COUNT_THRESHOLD（未到计数阈值）。
+  /// 压制中的告警仍是活跃态：同指纹后续上报照常并进来计数，每次都重新判定，不再命中就补建单
+  suppressReason    String?
+  /// 命中的维护窗口 / 静默规则 id（阈值类为空）；规则删了也留着，名字看 suppressRuleName
+  suppressRuleId    String?
+  suppressRuleName  String?
+  suppressedAt      DateTime?
+  /// 计数阈值用：最近几次出现的时间，只保留阈值次数那么多条（SQL 原子追加，见 services/alert-suppression.ts）
+  recentOccurrences DateTime[] @default([])
+  /// 入库时用的接入凭据（ApiKey id，旧体系是 WebhookConfig id）。恢复事件必须来自同一个凭据，
+  /// 防止拿到别的接入 key 的人伪造恢复、把别家来源的告警「解决」掉
+  ingestKeyId       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, alertId])
+  // 多租户隔离:externalAlertId 只在租户内唯一。不含 tenantId 会让两个租户从同一
+  // SIEM 平台收到相同 externalAlertId 时互相冲突(合法告警被唯一约束拒),甚至串租户。
+  @@unique([tenantId, externalAlertId, sourcePlatform])
+  @@index([tenantId, suppressReason])
+  /// 规则的压制计数与结束摘要（按规则查期间被压的 HIGH+）都走它
+  @@index([tenantId, suppressRuleId, severity])
+  @@index([tenantId, status])
+  @@index([tenantId, severity])
+  @@index([tenantId, fingerprint])
+  @@index([tenantId, ticketId])
+  @@index([tenantId, alertTime(sort: Desc)])
+  /// 「按资产查关联告警」的查询形状：拿资产的 IP / 主机名去撞告警的 IOC。
+  /// GIN 的理由同 Ticket.assetIds —— 数组走 && 操作符，B-tree 不会被选中。
+  @@index([sourceIps(ops: ArrayOps)], type: Gin)
+  @@index([destIps(ops: ArrayOps)], type: Gin)
+  @@index([hostnames(ops: ArrayOps)], type: Gin)
+}
+
+enum AlertStatus {
+  NEW
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  FALSE_POSITIVE
+}
+
+enum AlertSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum AlertSourcePlatform {
+  SPLUNK
+  ELK
+  CURATOR
+  WAZUH
+  OTHER
+}
+
+// ============================================================
+// SLA 引擎
+// ============================================================
+
+model SlaRule {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+  priority    Int     @default(0)
+
+  ticketPriority   TicketPriority
+  customerIds      String[]       @default([])
+  categories       String[]       @default([])
+  assignmentGroups String[]       @default([])
+
+  // 时间配置（分钟）
+  businessHoursConfig    Json // { firstResponseMinutes, firstHandleMinutes, resolveMinutes, closeMinutes }
+  nonBusinessHoursConfig Json
+
+  // 工作时间
+  businessHours Json @default("{\"workDays\":[1,2,3,4,5],\"startTime\":\"09:00\",\"endTime\":\"18:00\",\"timezone\":\"Asia/Shanghai\",\"holidays\":[]}")
+
+  // 升级配置
+  escalations Json @default("[]") // EscalationConfig[]
+
+  notifyOnBreach            Boolean  @default(true)
+  notifyBeforeBreach        Boolean  @default(true)
+  notifyBeforeBreachMinutes Int      @default(15)
+  notifyRoles               String[] @default([])
+
+  isDefault Boolean @default(false)
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  breaches SlaBreach[]
+
+  @@index([tenantId, ticketPriority, isActive])
+  @@index([tenantId, isDefault])
+}
+
+model SlaBreach {
+  id       String @id @default(cuid())
+  tenantId String
+
+  ticketId     String
+  ticketNumber String
+  slaRuleId    String
+  slaRule      SlaRule @relation(fields: [slaRuleId], references: [id])
+
+  breachedNode String
+  dueAt        DateTime
+  breachedAt   DateTime
+  delayMinutes Float
+
+  assigneeId      String?
+  assigneeName    String?
+  assignmentGroup String?
+
+  escalated        Boolean   @default(false)
+  escalatedAt      DateTime?
+  escalationTarget String?
+
+  createdAt DateTime @default(now())
+
+  // 同一工单同一节点只能违约一次：slaStatus.breachedNodes 被整体回写抹掉时由这里兜底
+  @@unique([ticketId, breachedNode])
+  @@index([tenantId, ticketId])
+  @@index([tenantId, breachedAt(sort: Desc)])
+}
+
+// ============================================================
+// 分配 & 自动化
+// ============================================================
+
+model AssignmentRule {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+  priority    Int     @default(0)
+
+  conditions        Json               @default("[]") // AssignmentCondition[]
+  strategy          AssignmentStrategy
+  targetGroup       String
+  fallbackGroups    String[]           @default([])
+  skillRequirements Json               @default("[]") // SkillRequirement[]
+
+  respectMaxWip       Boolean @default(true)
+  maxWipOverride      Int?
+  respectWorkSchedule Boolean @default(true)
+  onlyAvailableUsers  Boolean @default(false)
+
+  isDefault Boolean @default(false)
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, isActive, priority(sort: Desc)])
+  @@index([tenantId, isDefault])
+}
+
+enum AssignmentStrategy {
+  LEAST_LOADED
+  SKILL_MATCH
+  ROUND_ROBIN
+  CUSTOMER_OWNER
+  MANUAL
+}
+
+model AssignmentHistory {
+  id       String @id @default(cuid())
+  tenantId String
+
+  ticketId        String
+  ticketNumber    String
+  ruleId          String?
+  ruleName        String?
+  strategy        AssignmentStrategy
+  assignedToId    String
+  assignedToName  String
+  assignmentGroup String
+
+  matchedConditions String[] @default([])
+  candidateScores   Json?
+  selectionReason   String
+  contextSnapshot   Json?
+
+  isAutomatic      Boolean  @default(false)
+  manualAssignedBy String?
+  assignedAt       DateTime @default(now())
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, ticketId])
+  @@index([tenantId, assignedToId])
+  @@index([tenantId, assignedAt(sort: Desc)])
+}
+
+model AutomationRule {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  status      AutomationRuleStatus @default(DRAFT)
+
+  trigger       AutomationTrigger
+  triggerConfig Json? // { cronExpression, timezone, fromStatus, toStatus }
+
+  conditions Json @default("{}") // RuleConditionGroup
+  actions    Json @default("[]") // RuleAction[]
+
+  priority    Int     @default(0)
+  stopOnMatch Boolean @default(false)
+
+  createdById   String?
+  createdByName String?
+  updatedById   String?
+  updatedByName String?
+
+  executionCount Int       @default(0)
+  lastExecutedAt DateTime?
+  successCount   Int       @default(0)
+  failureCount   Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  executionLogs RuleExecutionLog[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, trigger])
+  @@index([tenantId, priority])
+}
+
+enum AutomationRuleStatus {
+  ACTIVE
+  INACTIVE
+  DRAFT
+}
+
+enum AutomationTrigger {
+  TICKET_CREATED
+  TICKET_UPDATED
+  TICKET_STATUS_CHANGED
+  ALERT_RECEIVED
+  SLA_WARNING
+  SLA_BREACHED
+  SCHEDULED
+}
+
+model RuleExecutionLog {
+  id       String @id @default(cuid())
+  tenantId String
+
+  ruleId   String
+  rule     AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  ruleName String
+
+  status          RuleExecutionStatus
+  trigger         String
+  triggerData     Json?
+  actionResults   Json                @default("[]") // { actionType, success, message, data }[]
+  errorMessage    String?
+  executionTimeMs Int?
+
+  entityType String?
+  entityId   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, ruleId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+enum RuleExecutionStatus {
+  SUCCESS
+  FAILURE
+  PARTIAL
+  SKIPPED
+}
+
+// ============================================================
+// 通知系统
+// ============================================================
+
+model NotificationChannel {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  type        ChannelType
+  webhookUrl  String?
+  description String?
+  enabled     Boolean     @default(true)
+
+  events String[] @default([]) // 订阅的事件类型
+  config Json     @default("{}") // 平台特定配置
+
+  createdById   String?
+  createdByName String?
+
+  lastTestedAt   DateTime?
+  lastTestResult Boolean?
+  lastTestError  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, type])
+  @@index([tenantId, enabled])
+}
+
+enum ChannelType {
+  TEAMS
+  FEISHU
+  DINGTALK
+  WECOM
+  SLACK
+  EMAIL
+  SMS
+  WEBHOOK
+  TELEGRAM
+}
+
+model Notification {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  type     NotificationType
+  title    String
+  message  String
+  priority NotificationPriority @default(NORMAL)
+
+  entityType   String?
+  entityId     String?
+  entityNumber String?
+  actionUrl    String?
+
+  channels      String[] @default(["IN_APP"]) // 推送渠道
+  channelStatus Json     @default("{}") // { channel: { sent, sentAt, error } }
+
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  isArchived Boolean   @default(false)
+  metadata   Json      @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, userId, isRead])
+  @@index([tenantId, userId, createdAt(sort: Desc)])
+  @@index([tenantId, type])
+}
+
+enum NotificationType {
+  TICKET_ASSIGNED
+  TICKET_UPDATED
+  TICKET_COMMENTED
+  TICKET_ESCALATED
+  TICKET_RESOLVED
+  SLA_WARNING
+  SLA_BREACHED
+  SYSTEM_ALERT
+  SIEM_SYNC_FAILED
+  MENTION
+  REMINDER
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model NotificationTemplate {
+  id       String @id @default(cuid())
+  tenantId String
+
+  name        String
+  description String?
+  channel     ChannelType
+  eventType   String
+  content     Json // { subject, body, html, url, method, ... }
+  variables   String[]    @default([])
+  isActive    Boolean     @default(true)
+  isSystem    Boolean     @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, eventType])
+  @@index([channel])
+}
+
+model NotificationRule {
+  id       String @id @default(cuid())
+  tenantId String
+
+  name          String
+  description   String?
+  eventType     String
+  conditions    Json    @default("[]")
+  notifications Json // [{ channel, templateId, recipients, config }]
+  deduplication Json? // { enabled, windowMinutes, keyFields }
+  isActive      Boolean @default(true)
+  priority      Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, eventType])
+  @@index([isActive, priority(sort: Desc)])
+}
+
+// ============================================================
+// AI & MCP/SIEM
+// ============================================================
+
+model AIConfig {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  provider    AIProvider
+  status      ConfigStatus @default(INACTIVE)
+
+  auth        Json // { apiKey, organizationId }
+  modelParams Json // { model, maxTokens, temperature, topP, stopSequences }
+  endpoint    Json @default("{}") // { baseUrl, apiVersion, timeout, headers }
+  features    Json @default("{\"summaryEnabled\":true,\"classificationEnabled\":true,\"threatIntelEnabled\":true}")
+  rateLimit   Json @default("{\"enabled\":true,\"maxRequestsPerMinute\":60,\"maxTokensPerDay\":100000}")
+
+  metadata          Json      @default("{}")
+  isDefault         Boolean   @default(false)
+  lastTestedAt      DateTime?
+  lastTestResult    Json?
+  totalRequestsMade Int       @default(0)
+  totalTokensUsed   Int       @default(0)
+  lastUsedAt        DateTime?
+
+  createdBy String?
+  updatedBy String?
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, isDeleted])
+  @@index([tenantId, provider])
+  @@index([tenantId, isDefault])
+}
+
+enum AIProvider {
+  OPENAI
+  ANTHROPIC
+  AZURE_OPENAI
+  DOUBAO
+  QWEN
+  ZHIPU
+  DEEPSEEK
+  BAICHUAN
+  MINIMAX
+  MOONSHOT
+  SPARK
+  HUNYUAN
+  CUSTOM
+}
+
+model AIAudit {
+  id       String @id @default(cuid())
+  tenantId String
+
+  userId   String?
+  ticketId String?
+  alertId  String?
+
+  operationType String // summary, mcp_query, classification, threat_intel, handling_steps
+  provider      String
+  model         String
+  prompt        String
+  systemPrompt  String?
+  response      String
+  tokensUsed    Int?
+  cost          Float?
+  durationMs    Int
+
+  success  Boolean @default(true)
+  error    String?
+  metadata Json    @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([ticketId, createdAt(sort: Desc)])
+  @@index([operationType, createdAt(sort: Desc)])
+}
+
+enum ConfigStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+  TESTING
+}
+
+model McpQuery {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  userId   String
+  ticketId String?
+  ticket   Ticket? @relation(fields: [ticketId], references: [id])
+
+  naturalLanguage String
+  spl             String
+  explanation     String?
+  timeRange       Json? // { earliest, latest }
+  riskLevel       String? // safe, caution, dangerous
+  reasoning       String?
+
+  results Json // { success, count, fields[], data[], isMocked, error }
+
+  executionTime Int?
+  success       Boolean @default(true)
+  error         String?
+  context       Json    @default("{}")
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, ticketId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model QueryTemplate {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name            String
+  description     String
+  naturalLanguage String
+  splTemplate     String?
+  parameters      Json     @default("[]") // { name, type, required, defaultValue, description }[]
+  category        String   @default("CUSTOM")
+  tags            String[] @default([])
+  visibility      String   @default("PRIVATE") // PRIVATE, TEAM, PUBLIC
+
+  createdBy  String
+  teamId     String?
+  usageCount Int       @default(0)
+  lastUsedAt DateTime?
+  isSystem   Boolean   @default(false)
+  isActive   Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, createdBy])
+  @@index([tenantId, visibility])
+  @@index([category])
+}
+
+// ============================================================
+// 资产 & 知识库
+// ============================================================
+
+model Asset {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  type        AssetType
+  status      AssetStatus      @default(ACTIVE)
+  criticality AssetCriticality @default(MEDIUM)
+  description String?
+
+  ipAddresses String[] @default([])
+  hostname    String?
+  macAddress  String?
+  fqdn        String?
+
+  location   String?
+  datacenter String?
+  rack       String?
+  owner      String?
+  ownerEmail String?
+  department String?
+
+  operatingSystem String?
+  osVersion       String?
+  vendor          String?
+  model           String?
+  serialNumber    String?
+
+  // 云资源
+  cloudProvider   String?
+  cloudRegion     String?
+  cloudAccountId  String?
+  cloudResourceId String?
+
+  tags         String[] @default([])
+  customFields Json     @default("{}")
+
+  // 没有 vulnerabilityCount / openTicketCount / alertCount 三列 ——
+  // 与 0-3 删掉的 User.currentWip、2-3 删掉的 UserGroup.memberIds 同源问题：
+  // 只增不减的计数列必然漂，而这三列更糟 —— 全库没有任何一处写过它们，
+  // 界面照原样返回就是恒 0 的假数据（"该资产 0 个未结工单"永远成立）。
+  // 在办工单数由 countOpenTicketsByAsset() 从 Ticket.assetIds 实算；
+  // 关联告警数由 countAlertsByAsset() 按 IOC 实时匹配（见 services/asset.ts）。
+  // vulnerabilityCount 直接删净：本系统没有漏洞表，它连事实源都没有。
+  lastScanDate DateTime?
+
+  createdById   String?
+  createdByName String?
+
+  purchaseDate   DateTime?
+  warrantyExpiry DateTime?
+  endOfLife      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, type])
+  @@index([tenantId, criticality])
+  @@index([tenantId, hostname])
+  @@index([tenantId, tags])
+  @@index([tenantId, fqdn])
+  /// 按告警 IOC 反查资产（Alert.sourceIps/destIps → Asset.ipAddresses）。
+  /// 必须是 GIN：数组用的是 @> / && 操作符，B-tree 复合索引压根不会被选中 ——
+  /// 同库里既有的 Asset_tenantId_tags_idx 就是这个毛病，建了等于没建。
+  /// GIN 不能把 tenantId 当前缀列（混合类型要 btree_gin 扩展），
+  /// 所以只索引数组本身，tenantId 交给 GIN 选出候选后再过滤。
+  @@index([ipAddresses(ops: ArrayOps)], type: Gin)
+}
+
+enum AssetType {
+  SERVER
+  WORKSTATION
+  NETWORK_DEVICE
+  FIREWALL
+  DATABASE
+  APPLICATION
+  CLOUD_RESOURCE
+  CONTAINER
+  IOT_DEVICE
+  OTHER
+}
+
+enum AssetStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  DECOMMISSIONED
+}
+
+enum AssetCriticality {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model KnowledgeArticle {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  title    String
+  summary  String?
+  content  String // Markdown
+  status   ArticleStatus @default(DRAFT)
+  category String        @default("OTHER")
+
+  tags                    String[] @default([])
+  relatedAlertTypes       String[] @default([])
+  relatedTicketCategories String[] @default([])
+
+  createdById   String?
+  createdByName String?
+  updatedById   String?
+  updatedByName String?
+
+  viewCount       Int       @default(0)
+  helpfulCount    Int       @default(0)
+  notHelpfulCount Int       @default(0)
+  lastViewedAt    DateTime?
+  version         Int       @default(0)
+
+  attachments Json @default("[]") // { filename, originalName, mimeType, size, uploadedAt }[]
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, category])
+  @@index([tenantId, tags])
+  @@index([tenantId, isDeleted])
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Playbook {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  title       String
+  description String?
+  status      ArticleStatus @default(DRAFT)
+
+  steps Json @default("[]") // { order, title, description, expectedDuration, isOptional, checklistItems }[]
+
+  alertTypes       String[] @default([])
+  ticketCategories String[] @default([])
+  tags             String[] @default([])
+
+  estimatedDuration Int @default(0) // 分钟
+
+  createdById   String?
+  createdByName String?
+
+  usageCount Int       @default(0)
+  lastUsedAt DateTime?
+  version    Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, alertTypes])
+  @@index([tenantId, ticketCategories])
+}
+
+// ============================================================
+// 审计 & 活动 & 收藏 & 搜索 & 报告
+// ============================================================
+
+// ============================================================
+// 问题管理与变更管理（5-4，ITIL Problem / Change）
+// ============================================================
+
+/// 问题 = 一个或多个工单背后的**同一个根因**。
+///
+/// why 单独一张表而不是给工单加个 isProblem 标记：工单是「这次这个人报的这件事」，
+/// 有 SLA、有报单人、结案就完；问题是「为什么会反复发生」，可以横跨几十张工单、
+/// 存活几个月、在根因查明前一直开着。塞进一张表，SLA 时钟和结案统计立刻全错。
+model Problem {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  problemNumber String
+  title         String
+  description   String
+
+  status   ProblemStatus  @default(NEW)
+  priority TicketPriority @default(P3)
+
+  /// 根因与临时规避。KNOWN_ERROR 的定义就是「根因已查明但还没根治」——
+  /// 此时 workaround 是服务台最需要的那一条信息。
+  rootCause  String?
+  workaround String?
+
+  assigneeId   String?
+  assigneeName String?
+
+  /// 关联工单 / 受影响资产：与 Ticket.assetIds 同一套做法（裸 id 数组 + GIN），
+  /// 不建外键 —— 工单会被软删、资产会被硬删，外键只会让这两件事都做不了。
+  ticketIds String[] @default([])
+  assetIds  String[] @default([])
+
+  createdById   String?
+  createdByName String?
+  resolvedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  changes ChangeRequest[]
+
+  @@unique([tenantId, problemNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, priority])
+  @@index([tenantId, assigneeId])
+  @@index([ticketIds(ops: ArrayOps)], type: Gin)
+}
+
+enum ProblemStatus {
+  NEW
+  INVESTIGATING
+  /// 根因已查明、尚未根治 —— ITIL 的 Known Error
+  KNOWN_ERROR
+  RESOLVED
+  CLOSED
+}
+
+/// 变更请求。审批**不自己实现**，直接挂 5-2 的 Approval（那边已经有
+/// CHANGE_AUTHORIZATION 这个类型），受影响资产直接用 5-1 的资产台账。
+model ChangeRequest {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  changeNumber String
+  title        String
+  description  String
+
+  type   ChangeType   @default(NORMAL)
+  status ChangeStatus @default(DRAFT)
+  risk   ChangeRisk   @default(MEDIUM)
+
+  /// 实施与回退计划。回退计划是**必填**（服务层校验）：没有回退方案的变更
+  /// 在出事那一刻只剩下「再往前冲」一个选项。
+  implementationPlan String?
+  rollbackPlan       String?
+
+  plannedStart DateTime?
+  plannedEnd   DateTime?
+  actualStart  DateTime?
+  actualEnd    DateTime?
+
+  /// 关联的审批（5-2）。不落审批状态的副本 —— 状态的真源在 Approval 上，
+  /// 抄一份过来就等着两边说不一样。
+  approvalId String?
+
+  problemId String?
+  problem   Problem? @relation(fields: [problemId], references: [id])
+
+  ticketIds String[] @default([])
+  assetIds  String[] @default([])
+
+  assigneeId   String?
+  assigneeName String?
+
+  createdById   String?
+  createdByName String?
+
+  /// 结果记录：失败/回退的变更必须留下原因，这是复盘唯一的输入
+  outcome String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, changeNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, plannedStart])
+  @@index([tenantId, problemId])
+  @@index([assetIds(ops: ArrayOps)], type: Gin)
+}
+
+enum ChangeType {
+  /// 预授权的标准变更，走简化流程
+  STANDARD
+  NORMAL
+  EMERGENCY
+}
+
+enum ChangeStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+  CANCELLED
+}
+
+enum ChangeRisk {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ============================================================
+// 审批流（5-2）
+// ============================================================
+
+model Approval {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  type   ApprovalType
+  status ApprovalStatus @default(PENDING)
+
+  title  String
+  reason String?
+
+  /// 被审批的业务对象。裸 id + 类型串，不建外键 ——
+  /// 审批要能挂在工单、用户权限、变更等**不同实体**上，为每种实体各加一个可空外键
+  /// 只会让这张表长满 null 列；与 Ticket.assetIds 同一套取舍。
+  resourceType String
+  resourceId   String
+
+  requestedById   String
+  requestedByName String
+
+  /// 当前进行到第几步（1 起）。串行审批：第 N 步没过，第 N+1 步不该看到它。
+  currentStep Int @default(1)
+
+  decidedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  steps ApprovalStep[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, type, status])
+  /// 「这个对象有没有在跑的审批」—— 关单闸门每次都要问这一句
+  @@index([tenantId, resourceType, resourceId])
+}
+
+model ApprovalStep {
+  id         String   @id @default(cuid())
+  approvalId String
+  approval   Approval @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+
+  /// 1 起的步序。同一个审批里唯一 —— 没有这条约束，重跑一次配置就能插出两个「第 2 步」，
+  /// 之后 currentStep 永远卡在那一步。
+  stepIndex Int
+
+  /// 谁能批：按角色（任一该角色的人）或指定到人。两者至少有一个，校验在服务层。
+  approverRole String?
+  approverId   String?
+  approverName String?
+
+  status        ApprovalStepStatus @default(PENDING)
+  decidedById   String?
+  decidedByName String?
+  comment       String?
+  decidedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([approvalId, stepIndex])
+  @@index([approvalId, status])
+  @@index([approverId, status])
+}
+
+enum ApprovalType {
+  TICKET_CLOSE
+  PERMISSION_REQUEST
+  CHANGE_AUTHORIZATION
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum ApprovalStepStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED
+}
+
+model AuditLog {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  userId   String?
+  // Restrict 而非默认的 SetNull：置空 userId 是一次 UPDATE，会破坏哈希链（见迁移 20261022000004）
+  user     User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userName String?
+
+  type        String // LOGIN, TICKET_CREATE, TICKET_UPDATE, ...
+  action      String
+  description String?
+  severity    AuditSeverity @default(INFO)
+
+  resourceType String?
+  resourceId   String?
+  resourceName String?
+
+  before Json?
+  after  Json?
+
+  ipAddress  String?
+  userAgent  String?
+  method     String?
+  path       String?
+  statusCode Int?
+  duration   Int?
+
+  success      Boolean @default(true)
+  errorMessage String?
+  metadata     Json    @default("{}")
+
+  createdAt DateTime @default(now())
+
+  // 哈希链（每租户一条）。三列全部由数据库 BEFORE INSERT 触发器计算，应用层不要传、
+  // 也改不了（UPDATE/DELETE 由触发器拒绝）。Prisma 侧声明为可选只是为了 create 时不必传；
+  // 库里有 CHECK 约束保证非空。算法见 server/lib/audit-chain.ts。
+  seq      Int?
+  prevHash String?
+  hash     String?
+
+  @@unique([tenantId, seq])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([type, createdAt(sort: Desc)])
+  @@index([resourceType, resourceId])
+}
+
+/// 审计链归档锚点：保留期清理删掉链头一段之前，先把被删区间最后一条的 seq/hash 记在这里，
+/// 之后的链校验从最新锚点起算。只追加（触发器拒绝 UPDATE/DELETE）。
+model AuditChainAnchor {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  tenantId     String
+  seq          Int
+  hash         String
+  /// 本次清理的截止时间：被覆盖的记录都早于它
+  cutoff       DateTime
+  deletedCount Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, seq])
+}
+
+/// 每租户的审计链状态：迁移前存量记录的后台回填进度（负数 seq 段）+ 每日增量校验检查点。
+/// 缺行表示该租户在迁移后才创建、没有存量。由库函数 audit_chain_backfill_step 与
+/// server/services/audit-chain.ts 维护。
+model AuditChainState {
+  tenantId                  String    @id
+  /// 存量行数 L（回填开始时数出）；存量段 seq = -L .. -1
+  legacyCount               Int?
+  legacyDone                Int       @default(0)
+  cursorCreatedAt           DateTime?
+  cursorId                  String?
+  cursorHash                String?
+  /// 存量段最后一条（seq = -1）的 hash，校验在 -1 → 1 衔接处核对
+  legacyTailHash            String?
+  backfillStartedAt         DateTime?
+  backfillCompletedAt       DateTime?
+  checkpointSeq             Int?
+  checkpointHash            String?
+  checkpointAt              DateTime?
+  lastFullVerifyAt          DateTime?
+  /// 清理下限（天，0 = 永久）。只能经 audit_chain_set_retention_floor 修改；降低需 30 天后生效
+  retentionFloorDays        Int?
+  retentionFloorPendingDays Int?
+  retentionFloorPendingAt   DateTime?
+  updatedAt                 DateTime  @default(now())
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model Favorite {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  type        FavoriteType
+  targetId    String
+  title       String?
+  description String?
+  note        String?
+  tags        String[]     @default([])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, tenantId, type, targetId])
+  @@index([userId, tenantId, type, createdAt(sort: Desc)])
+}
+
+enum FavoriteType {
+  TICKET
+  ALERT
+  ASSET
+  KNOWLEDGE
+  PLAYBOOK
+}
+
+model Report {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name   String
+  type   ReportType
+  status ReportStatus @default(PENDING)
+  format ReportFormat @default(PDF)
+
+  startDate DateTime
+  endDate   DateTime
+  metrics   Json? // ReportMetrics
+
+  filePath    String?
+  fileSize    Int?
+  downloadUrl String?
+
+  generatedById   String?
+  generatedByName String?
+  generatedAt     DateTime?
+  error           String?
+
+  recipients  String[]  @default([])
+  sentByEmail Boolean   @default(false)
+  sentAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, type, createdAt(sort: Desc)])
+  @@index([tenantId, status])
+}
+
+/// 定时报告订阅。
+///
+/// why 单独一张表而不是复用 Report 行：Report 是**一次生成的结果**（有起止时间、
+/// 指标快照、生成时间），订阅是**重复执行的定义**（cron、收件人、启停）。
+/// 把两者塞进一张表，就得靠 status/generatedAt 是否为空去区分"定义"和"结果"，
+/// 那是下一个人踩的坑。
+model ReportSchedule {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name           String
+  type           ReportType
+  format         ReportFormat @default(CSV)
+  /// BullMQ job scheduler 直接吃 cron 表达式，不引 cron 解析依赖
+  cronExpression String
+  timezone       String       @default("Asia/Shanghai")
+  recipients     String[]     @default([])
+  isActive       Boolean      @default(true)
+
+  lastRunAt    DateTime?
+  lastReportId String?
+
+  createdById   String?
+  createdByName String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, isActive])
+}
+
+enum ReportType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum ReportStatus {
+  PENDING
+  GENERATING
+  COMPLETED
+  FAILED
+}
+
+enum ReportFormat {
+  PDF
+  CSV
+  JSON
+}
+
+// ============================================================
+// 集成 & SSO & 许可证
+// ============================================================
+
+model SSOConfig {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name         String
+  description  String?
+  providerType SSOProviderType
+  status       ConfigStatus    @default(INACTIVE)
+
+  samlConfig   Json? // { entryPoint, issuer, cert, ... }
+  oauth2Config Json? // { clientId, clientSecret, authorizationURL, tokenURL, ... }
+  ldapConfig   Json? // { url, bindDN, bindCredentials, searchBase, ... }
+
+  autoCreateUser        Boolean  @default(true)
+  autoUpdateUser        Boolean  @default(true)
+  defaultRole           String   @default("L1_ANALYST")
+  allowedDomains        String[] @default([])
+  roleMapping           Json     @default("{}")
+  forceSSO              Boolean  @default(false)
+  allowPasswordFallback Boolean  @default(true)
+  bypassUsers           String[] @default([])
+
+  lastUsedAt DateTime?
+  loginCount Int       @default(0)
+
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, providerType])
+  @@index([tenantId, status])
+  @@index([tenantId, isDeleted])
+}
+
+enum SSOProviderType {
+  SAML
+  OAUTH2
+  OIDC
+  LDAP
+  // 飞书/企微是 OAuth2 变体，但授权页、换 token、取用户信息三步的报文各不相同，
+  // 单独成型比在 OAUTH2 配置里塞一个 vendor 判别字段更好排错
+  FEISHU
+  WECOM
+}
+
+model ApiKey {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  key         String       @unique // hashed
+  keyPrefix   String
+  status      ApiKeyStatus @default(ACTIVE)
+
+  permissions String[] // CREATE_TICKET, READ_TICKET, ...
+  expiresAt   DateTime?
+  allowedIps  String[]  @default([])
+  rateLimit   Int       @default(0)
+
+  requestCount Int       @default(0)
+  lastUsedAt   DateTime?
+  lastUsedIp   String?
+  metadata     Json      @default("{}")
+
+  createdBy String?
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, isDeleted])
+}
+
+enum ApiKeyStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+model WebhookConfig {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+  status      ConfigStatus @default(ACTIVE)
+
+  eventTypes         String[]
+  secret             String
+  /// sha256(secret) 的 hex。存在的唯一目的是让 API Key 认证能走**索引等值查询**，
+  /// 而不是把全库所有租户的 WebhookConfig 拉进内存逐条比对（认证前的全表扫描，
+  /// 既是性能悬崖也是未认证放大式 DoS）。secret 本身仍需明文回显给管理员配置 SIEM，
+  /// 所以这里是额外派生列而非替换。
+  secretHash         String?  @unique
+  signatureAlgorithm String   @default("HMAC_SHA256")
+  signatureHeader    String   @default("X-Webhook-Signature")
+  payloadMapping     Json     @default("{}")
+  defaultValues      Json     @default("{}")
+  verifySignature    Boolean  @default(false)
+
+  requestCount  Int       @default(0)
+  successCount  Int       @default(0)
+  failureCount  Int       @default(0)
+  lastRequestAt DateTime?
+  lastSuccessAt DateTime?
+  lastFailureAt DateTime?
+  lastError     String?
+  metadata      Json      @default("{}")
+
+  createdBy String?
+  updatedBy String?
+  isDeleted Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, isDeleted])
+}
+
+/// RST 授权状态(单安装级,取代原自研签名方案)。
+///
+/// 权威验证由内嵌 RSA 公钥 + RST License Server(license.reallysec.com)完成 ——
+/// 本地 RSA-PSS 验签 + 主机指纹绑定 + 在线 activate/heartbeat/吊销 + SEC-CC-1。
+/// 这张表只是**展示读模型 + lifecycle 状态快照**,不再承担任何信任决策:
+/// 不存私钥、不存签名校验逻辑(都在 SDK / 服务端)。
+///
+/// 单安装单行(id 固定为 'singleton')。原 tenant 关联、hardwareId/signature/
+/// publicKey/ipWhitelist 等自研字段全部移除。
+model License {
+  id String @id @default("singleton")
+
+  licenseId   String?       @unique // RST license_id,形如 LIC-YYYYMMDD-xxxxxxxx
+  mode        String        @default("online") // online | offline
+  licenseType String? // trial | standard | professional | enterprise
+  expiryDate  DateTime?
+  fingerprint String? // 本机硬件指纹(展示/排错)
+  features    String[]      @default([]) // token 声明的特征(非权威,仅展示)
+  status      LicenseStatus @default(UNKNOWN)
+
+  lastValidatedAt DateTime?
+
+  /// SDK lifecycle 持久化状态快照(token / next_hb / session_secret / keyring 等)。
+  /// 运行时主存可用 FileStorage;这里冗余一份便于运维查看/排错。
+  stateJson Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([expiryDate])
+}
+
+enum LicenseStatus {
+  UNKNOWN
+  /// 社区版:未配置许可证。不是错误态 —— 商业特征关闭,核心功能照常运行。
+  COMMUNITY
+  ACTIVE
+  GRACE
+  EXPIRED
+  REVOKED
+  INVALID
+}
+
+// ============================================================
+// 工单编号计数器（用于生成连续工单号）
+// ============================================================
+
+model TicketCounter {
+  tenantId String
+  dateStr  String // YYYYMM 格式
+  seq      Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, dateStr])
+}
+
+// ============================================================
+// 满意度评价 / 工时 / 关注人 / 周期工单 / 公告 / 邮件建单
+// ============================================================
+
+/// 结案满意度评价（CSAT）。一单一评。
+///
+/// why 用一次性 token 而不是登录后评价：被服务的人常常没有本系统账号
+/// （门户报单人有账号，但邮件里收到通知的抄送人没有）。要求先登录再评价，
+/// 回收率会掉到个位数，那这套指标就没有意义了。
+model TicketSurvey {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  ticketId String @unique
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  /// 邮件里评分链接带的一次性令牌。随机不可猜；提交后即失效。
+  token String @unique
+
+  /// 1-5 分，null = 已发出但未评价
+  score   Int?
+  comment String?
+
+  sentAt      DateTime  @default(now())
+  respondedAt DateTime?
+  /// 过期后链接失效 —— 半年后再回来评一个「当时很差」对谁都没用
+  expiresAt   DateTime
+
+  @@index([tenantId, score])
+  @@index([tenantId, respondedAt])
+}
+
+/// 工时登记。人工填报，与自动算出的解决耗时是两回事：
+/// 后者是墙钟时间（含等待、排队、跨夜），前者是实际投入。MSSP 计费按后者。
+model TicketWorklog {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+  /// 冗余存名字：人离职销号后，历史工时仍要能出报表
+  userName String
+
+  minutes Int
+  note    String?
+
+  /// 实际工作发生的时间，允许补录 —— 值班时忙着处理，事后才记
+  workedAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, ticketId])
+  @@index([tenantId, userId, workedAt])
+}
+
+/// 工单关注人。与 Favorite 的区别：Favorite 是「我自己收藏」，
+/// 关注人是「把某人加进这单的通知范围」—— 可以由别人添加。
+model TicketWatcher {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  ticketId String
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  /// 谁加的。自己关注与被别人拉进来，退订时的措辞不一样
+  addedById String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([ticketId, userId])
+  @@index([tenantId, userId])
+}
+
+/// 周期性工单（巡检 / 定期检修）。到点按模板自动建单。
+model RecurringTicket {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name        String
+  description String?
+
+  /// 建单内容取自工单模板，不在这里另存一份字段
+  templateId String
+
+  /// 5 段 cron。与报表调度用同一套 BullMQ Scheduler 语义
+  cronExpression String
+  timezone       String
+
+  enabled Boolean @default(true)
+
+  /// 上一次建出来的工单，用于排错与幂等排查
+  lastRunAt    DateTime?
+  lastTicketId String?
+  lastError    String?
+  totalCreated Int       @default(0)
+
+  createdById   String?
+  createdByName String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, enabled])
+}
+
+/// 站内公告。计划内维护、版本升级这类需要主动告知全员的事。
+model Announcement {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  title   String
+  content String
+  level   AnnouncementLevel @default(INFO)
+
+  /// 空 = 全员可见；否则只对列出的角色可见（含 CUSTOMER_USER 时门户也能看到）
+  audienceRoles String[] @default([])
+
+  publishAt DateTime  @default(now())
+  expireAt  DateTime?
+
+  createdById   String?
+  createdByName String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, publishAt])
+}
+
+enum AnnouncementLevel {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+/// 邮件建单的收件箱配置。发件配置在通知渠道里，两者不是一回事。
+model InboundMailbox {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name String
+
+  host     String
+  port     Int     @default(993)
+  secure   Boolean @default(true)
+  username String
+  /// 加密存储（server/lib/secret-box.ts），与其他凭据一致
+  password String
+
+  /// 只收这个文件夹
+  folder String @default("INBOX")
+
+  /// 建单时套用的模板；不设则用默认字段
+  templateId      String?
+  /// 建出来的工单默认优先级
+  defaultPriority String  @default("P3")
+
+  enabled Boolean @default(true)
+
+  /// 服务台在邮件建单的工单上发对外评论时，给原始发件人回邮件（services/mail-reply.ts）
+  replyEnabled   Boolean @default(true)
+  /// 回信的 Reply-To：客户的回复要落回本收件箱才能按工单号归档。不设时用户名像邮箱地址就用用户名
+  replyToAddress String?
+  /// 可信认证服务器标识：本方收件 MTA 写进 Authentication-Results 的 authserv-id。
+  /// 只认这一条认证结果（别的条目谁都能伪造）；不配时发件人认证一律显示「无法验证」
+  trustedAuthservId String?
+
+  lastPolledAt DateTime?
+  lastError    String?
+  totalCreated Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, enabled])
+}
+
+/// 已处理的入站邮件。
+///
+/// why 单独一张表而不是在 Ticket/TicketComment 上加一列：入站邮件有两种去向
+/// （建新单 / 追加到已有单的评论），加列就要在两张表各加一列各建一个唯一索引。
+/// 而这张表还顺带是「哪封邮件产生了什么」的排错线索 —— 客户说「我发了邮件没建单」
+/// 时，第一件事就是查这里。
+///
+/// 唯一约束是幂等的根本：IMAP 轮询在标记已读之前崩掉，下一轮会重新拉到同一封信。
+model ProcessedInboundMail {
+  id       String @id @default(cuid())
+  tenantId String
+
+  mailboxId String
+  /// 邮件的 Message-ID 头。同租户内唯一 —— 撞上说明这封信已经处理过。
+  messageId String
+
+  subject  String?
+  fromAddr String?
+  /// 全部 Authentication-Results（最多 5 条，每条一行、截断到 1000 字符）。
+  /// 出站回信只认 authserv-id 等于收件箱 trustedAuthservId 的那条（services/mail-reply.ts mailAuthVerdict）
+  authResults String?
+
+  /// 处理结果：建了新单 / 追加了评论 / 被忽略（自动回复、发件人在黑名单等）
+  outcome  String
+  ticketId String?
+  /// outcome 为忽略时记原因，排错用
+  reason   String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, messageId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  /// 出站回信按工单取建单那封信（收件人、线程头）
+  @@index([tenantId, ticketId])
+}
+
+// ================================================================
+// AI 值班助手
+//
+// 刻意不建 @relation：这几张表只按 tenantId / ticketId 等值查询，不需要级联；
+// 不往 Tenant / Ticket 上加反向字段，避免这两个大模型继续膨胀。
+// ================================================================
+
+/// 工单 ↔ 聊天平台话题（Telegram Forum Topic）。一张工单在一个渠道里只有一个话题。
+model ChatThread {
+  id               String    @id @default(cuid())
+  tenantId         String
+  ticketId         String
+  channelId        String
+  /// Telegram: chat_id
+  externalChatId   String
+  /// Telegram: message_thread_id；非空 = 这张工单独占的话题，结案关闭、重开时重开都只认它。
+  /// 群组未开话题模式、或用「指定话题」时为空，消息改用 reply_to 串起来
+  externalThreadId String?
+  /// 话题里第一条通报的 message_id，未开话题模式时作为 reply_to 的锚点
+  rootMessageId    String?
+  /// 「指定话题」模式下根消息所在的公用话题 message_thread_id：后续进展发进同一话题再 reply 根消息。
+  /// 与 externalThreadId 分开存：公用话题绝不能被关闭 / 重开，不让它混进「独占话题」的判断
+  sharedThreadId   String?
+  closedAt         DateTime?
+  /// 客户群（role=notify）已发过「处理中」：同一张单只发一次（notifier.ts postLifecycle 条件更新占位）
+  notifiedInProgressAt DateTime?
+  /// 客户群已发过闭环通知；重开时清空，重开后再结案可以再发一次。RESOLVED→CLOSED 连着两次只发一条
+  notifiedClosedAt DateTime?
+  /// 上面那次闭环是静默结案占的位（客户没见过闭环）：之后重开不发「重新处理中」
+  notifiedClosedSilent Boolean @default(false)
+  /// 可原地编辑的卡片（1.2.3 起的飞书样式卡）的 message_id；空 = 旧版卡片或还没发出，不回头改旧卡，下次状态变化发一张新卡
+  cardMessageId    String?
+  createdAt        DateTime  @default(now())
+
+  @@unique([channelId, ticketId])
+  @@index([tenantId, ticketId])
+  /// 群里回复卡片定位工单（services/soc/telegram/commands.ts locateTicketThread）：按根消息、按独占话题
+  @@index([channelId, externalChatId, rootMessageId])
+  @@index([channelId, externalChatId, externalThreadId])
+}
+
+/// 聊天平台账号 ↔ SignalDesk 用户。审批按钮与 /ai_pause 只认绑定过的账号。
+model ChatIdentity {
+  id             String      @id @default(cuid())
+  tenantId       String
+  channelType    ChannelType
+  externalUserId String
+  externalName   String?
+  userId         String
+  createdAt      DateTime    @default(now())
+
+  @@unique([tenantId, channelType, externalUserId])
+  @@index([userId])
+}
+
+/// bot 在工单话题里发出的消息（状态进展、确认、AI 回复…）→ 工单。群里回复其中任何一条都能定位到这张单，
+/// 不只是根消息（根消息记在 ChatThread.rootMessageId，永久有效）。保留 90 天，见 services/soc/telegram/bot-messages.ts
+model ChatBotMessage {
+  id        String   @id @default(cuid())
+  tenantId  String
+  channelId String
+  chatId    String
+  messageId String
+  ticketId  String
+  createdAt DateTime @default(now())
+
+  @@unique([chatId, messageId])
+  /// 按时间清理过期记录
+  @@index([createdAt])
+}
+
+/// 已处理过的群消息（Telegram chat_id + message_id）。群里回复卡片、命令写工单之前先插一行占位：
+/// 同一条 update 被重投（Redis 里的 offset 丢了、轮询换实例接手）时撞唯一约束，不写第二遍。
+/// 见 services/soc/telegram/commands.ts claimInboundMessage
+model ChatInboundMessage {
+  id          String      @id @default(cuid())
+  tenantId    String
+  channelType ChannelType
+  chatId      String
+  messageId   String
+  createdAt   DateTime    @default(now())
+
+  @@unique([channelType, chatId, messageId])
+  /// 保留 30 天，按时间清理（bot-messages.ts collectChatGarbage）
+  @@index([createdAt])
+}
+
+/// 群里 /ask 发起的 AI 追问。平台不直接调 AI：客户侧的同步程序经开放接口拉取 PENDING 的追问，
+/// 调查完通过 POST /api/open/tickets/:id/comments（带 followupId）写回，或 POST /api/open/followups/:id/fail 报失败
+model TicketFollowup {
+  id              String               @id @default(cuid())
+  tenantId        String
+  ticketId        String
+  ticket          Ticket               @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  question        String
+  requesterUserId String
+  requesterName   String
+  /// 发起 /ask 的那条消息：回答以 reply 的方式发回它。开放接口不返回
+  chatId          String
+  messageId       String
+  status          TicketFollowupStatus @default(PENDING)
+  /// 状态 DONE 时写回的那条评论
+  commentId       String?
+  failReason      String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  /// 开放接口 GET /api/open/followups 按 (updatedAt, id) 翻页
+  @@index([tenantId, updatedAt, id])
+}
+
+enum TicketFollowupStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// 开放写评论接口的幂等记录（services/open-comments.ts）。与评论同一事务写入：
+/// 同一把 API Key 重复提交同一个 Idempotency-Key（或没有它时同一个 sourceRef）撞唯一约束，返回第一次的结果。
+/// 1.2.3 起开放改状态接口（services/open-status.ts）也记在这里，与状态变更同一事务写入
+model OpenCommentRequest {
+  id          String   @id @default(cuid())
+  tenantId    String
+  apiKeyId    String
+  /// "idem:<Idempotency-Key>" 或 "ref:<sourceRef>"：两种去重方式各占一个命名空间，互不撞。
+  /// 改状态接口的键再加 "status:" 前缀，与写评论的键互不撞（见 services/open-status.ts）
+  dedupKey    String
+  ticketId    String
+  /// 改状态的记录没有评论，写空串
+  commentId   String
+  followupId  String?
+  /// 改状态的目标状态与结案码，重放时原样返回；写评论的记录为空
+  toStatus    String?
+  closureCode String?
+  createdAt   DateTime @default(now())
+
+  @@unique([apiKeyId, dedupKey])
+  /// 幂等窗口 30 天，按时间清理（bot-messages.ts collectChatGarbage）
+  @@index([createdAt])
+}
+
+/// 外部系统连接（AWS 账号、Splunk）。非敏感项进 config，凭据加密后进 secret（lib/secret-box）。
+model IntegrationConnector {
+  id             String          @id @default(cuid())
+  tenantId       String
+  kind           IntegrationKind
+  name           String
+  enabled        Boolean         @default(true)
+  config         Json            @default("{}")
+  secret         String?
+  lastTestedAt   DateTime?
+  lastTestResult Boolean?
+  lastTestError  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([tenantId, kind])
+}
+
+enum IntegrationKind {
+  AWS
+  SPLUNK
+}
+
+/// 一次 AI 调查。一张工单可以有多次（重新调查），以最新一次为准。
+model AiInvestigation {
+  id         String                @id @default(cuid())
+  tenantId   String
+  ticketId   String
+  status     InvestigationStatus   @default(RUNNING)
+  verdict    InvestigationVerdict?
+  confidence Float?
+  /// 给人看的结论（Markdown）
+  summary    String?
+  /// { steps: [{ tool, args, ok, summary, at }], evidence: [{ claim, source }] }
+  report     Json                  @default("{}")
+  toolCalls  Int                   @default(0)
+  tokensUsed Int                   @default(0)
+  /// 影子模式下这次调查只记录、不触发任何处置
+  shadow     Boolean               @default(true)
+  error      String?
+  startedAt  DateTime              @default(now())
+  finishedAt DateTime?
+
+  /// 工单结案时的人工判定（= 当时的 Ticket.closureCode），写在该单最近一次完成的调查上，
+  /// 与 verdict 对比得出 AI-人工一致率（影子模式准出依据）
+  humanVerdict   ClosureCode?
+  humanVerdictAt DateTime?
+  /// 调查抽检（§8 P1 准出条件「人工抽检 ≥ 90% 结论正确」），分析员及以上可打
+  reviewResult   InvestigationReview?
+  reviewNote     String?
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+
+  @@index([tenantId, ticketId])
+  @@index([tenantId, startedAt])
+  @@index([tenantId, humanVerdictAt])
+}
+
+enum InvestigationReview {
+  CORRECT
+  PARTIAL
+  WRONG
+}
+
+enum InvestigationStatus {
+  RUNNING
+  DONE
+  /// 步数 / 时长 / token 预算用完，用已有材料出了结论
+  BUDGET_EXHAUSTED
+  FAILED
+}
+
+enum InvestigationVerdict {
+  TRUE_POSITIVE
+  FALSE_POSITIVE
+  UNDETERMINED
+}
+
+/// 维护窗口：窗口内命中的告警照常入库、标记压制，不建单、不通知、不触发 AI 调查与处置。
+/// 窗口结束后不补建单；之后同类告警再来才按正常流程建单。
+model MaintenanceWindow {
+  id              String    @id @default(cuid())
+  tenantId        String
+  name            String
+  description     String?
+  enabled         Boolean   @default(true)
+  /// 匹配条件（services/alert-policy.ts AlertMatcher）：字段之间是「且」，同一字段的多个值是「或」
+  matcher         Json      @default("{}")
+  /// 是否也压安全告警（带 MITRE 或来自安全类来源）。默认不压；只有 SOC_MANAGER / OPS_ADMIN 能勾，勾选写审计
+  includeSecurity Boolean   @default(false)
+  /// 一次性窗口：[startsAt, endsAt)。周期窗口：生效期，endsAt 为空表示长期有效
+  startsAt        DateTime
+  endsAt          DateTime?
+  /// 周期（为空 = 一次性）：{ days: 0..6（0 = 周日）, startTime: "HH:mm", endTime: "HH:mm" }，按 timezone 解释
+  recurrence      Json?
+  timezone        String
+  /// 「期间被压制的 HIGH+ 告警」摘要已经发到哪一刻（周期窗口每结束一次发一份）
+  summaryCursor   DateTime?
+
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, enabled])
+  /// 压制摘要巡检跨租户找「最近结束的窗口」
+  @@index([endsAt])
+}
+
+/// 静默规则（类似 Alertmanager silence）：匹配条件 + 截止时间，到期自动失效；提前结束记谁结束的
+model AlertSilence {
+  id              String    @id @default(cuid())
+  tenantId        String
+  matcher         Json      @default("{}")
+  /// 同 MaintenanceWindow.includeSecurity
+  includeSecurity Boolean   @default(false)
+  reason          String
+  startsAt        DateTime  @default(now())
+  endsAt          DateTime
+  /// 从告警详情「静默此类」创建时记来源告警
+  sourceAlertId   String?
+  /// 同 MaintenanceWindow.summaryCursor
+  summaryCursor   DateTime?
+
+  createdById   String?
+  createdByName String
+  expiredById   String?
+  expiredByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, endsAt])
+  /// 压制摘要巡检跨租户找「已结束、还没发摘要」的静默
+  @@index([summaryCursor, endsAt])
+}
+
+/// 一次处置动作的完整生命周期：提议 → 策略判定 →（审批）→ 执行 → 到期回滚。
+model ResponseAction {
+  id                String       @id @default(cuid())
+  tenantId          String
+  ticketId          String
+  investigationId   String?
+  /// 动作目录里的键，如 aws.waf.block_ip
+  actionKey         String
+  level             ActionLevel
+  params            Json         @default("{}")
+  /// 给人看的目标描述，如「WAF 封 203.0.113.47（4 小时）」
+  targetLabel       String
+  status            ActionStatus @default(PROPOSED)
+  /// 策略引擎给出的判定理由（机器可读码 + 中文说明）
+  decisionCode      String?
+  decisionReason    String?
+  requiredApprovals Int          @default(0)
+  /// [{ userId, name, via: 'TELEGRAM' | 'WEB', decision: 'APPROVE' | 'REJECT', at }]
+  approvals         Json         @default("[]")
+  approvalDeadline  DateTime?
+  /// 执行前的状态快照，回滚以它为准
+  beforeState       Json?
+  result            Json?
+  error             String?
+  /// 'AI' 或 userId
+  requestedBy       String
+  executedAt        DateTime?
+  rollbackAt        DateTime?
+  rolledBackAt      DateTime?
+  /// 租户内共用一条云端改动的动作（ActionDefinition.sharedTarget：封 IP、拦域名）的目标键 = 规范参数；
+  /// 其他动作为空。按它查「同租户同目标是否已有在途 / 生效的那一条」
+  targetKey         String?
+  /// 非空 = 本行不单独改云端，挂在那一条持有行上：持有行执行时本行一起生效；
+  /// 本行到期 / 回滚只释放本工单的需要，最后一个需要释放时才由持有行真正撤销
+  sharedWithId      String?
+  /// AI 在本工单上重新提议被人驳回过的动作时，上次驳回的记录：
+  /// { actionId, by, at, newAlertTitles: string[] }（newAlertTitles 为空 = 冷却期已过）
+  priorRejection    Json?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([tenantId, ticketId])
+  @@index([tenantId, status])
+  @@index([tenantId, actionKey, executedAt])
+  @@index([tenantId, actionKey, targetKey])
+  @@index([tenantId, sharedWithId])
+}
+
+enum ActionLevel {
+  /// 只读
+  A
+  /// 可逆、影响小：自动执行，到期回滚
+  B
+  /// 影响业务：人工审批
+  C
+  /// 禁止：只给建议
+  D
+}
+
+enum ActionStatus {
+  PROPOSED
+  /// 影子模式：只记录「本来会执行」
+  SHADOW
+  /// 策略拦下（白名单、上限、熔断、暂停、D 级）
+  BLOCKED
+  PENDING_APPROVAL
+  REJECTED
+  /// 审批超时，按驳回处理
+  EXPIRED
+  EXECUTING
+  EXECUTED
+  FAILED
+  ROLLING_BACK
+  ROLLED_BACK
+  ROLLBACK_FAILED
+}
+
+// ============================================================
+// 值班排班、呼叫与交接班
+// ============================================================
+
+/// 值班表。层（一线 / 二线 …）与呼叫配置放 Json：结构小、总是整体读写（同 SlaRule.escalations），
+/// 结构由 services/oncall/rotation.ts 的 Zod 校验。
+/// 部分唯一索引（迁移里手写）：每租户最多一张启用中的值班主管表。
+model OnCallSchedule {
+  id              String  @id @default(cuid())
+  tenantId        String
+  name            String
+  description     String?
+  /// 当前生效版本的 IANA 时区，冗余给列表用；计算一律按 versions 里那一版的时区
+  timezone        String
+  /// 负责组（按组名匹配 UserGroup.name，与工单 assignmentGroup 同口径）；空 = 全租户
+  groupName       String?
+  /// 这张表定义「值班主管」：升级兜底与呼叫最后一站优先取它的一线当前值班人
+  isDutyManager   Boolean @default(false)
+  /// 层配置的版本：[{ effectiveFrom, timezone, layers: OnCallLayer[] }]，按生效时刻升序。
+  /// why 版本化：改参与者 / 交接时刻 / 时区若直接覆盖，此刻这一班会瞬间换人、过去的日历与交接单也跟着变
+  versions        Json    @default("[]")
+  /// { enabled, priorities, ackTimeoutMinutes, repeats, channels }
+  paging          Json    @default("{}")
+  handoverEnabled Boolean @default(true)
+  isActive        Boolean @default(true)
+
+  createdById   String?
+  createdByName String?
+  isDeleted     Boolean   @default(false)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, isDeleted, isActive])
+}
+
+/// 临时覆盖（顶班 / 换班）：[startsAt, endsAt) 内这一层由 userId 值班。同层重叠时后建的盖住先建的
+model OnCallOverride {
+  id            String   @id @default(cuid())
+  tenantId      String
+  scheduleId    String
+  layerId       String
+  userId        String
+  startsAt      DateTime
+  endsAt        DateTime
+  reason        String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, scheduleId, endsAt])
+}
+
+enum OnCallPageStatus {
+  OPEN
+  ACKED
+  /// 工单已解决 / 关闭 / 删除，呼叫自然结束
+  RESOLVED
+  /// 所有层与值班主管都没确认
+  EXHAUSTED
+  CANCELLED
+}
+
+/// 一次呼叫。推进由 oncall worker 按 nextActionAt 驱动，seq 做乐观锁（多实例只有一个能推进同一步）。
+/// 部分唯一索引（迁移里手写）：同一工单最多一条 OPEN 呼叫。
+model OnCallPage {
+  id            String           @id @default(cuid())
+  tenantId      String
+  /// 幂等键：new:<ticketId>:<scheduleId> / esc:<escalationId> / manual:<…>
+  dedupeKey     String
+  ticketId      String?
+  scheduleId    String?
+  /// NEW_TICKET / ESCALATION_POLICY / MANUAL
+  source        String
+  title         String
+  priority      String?
+  status        OnCallPageStatus @default(OPEN)
+  /// 当前所在层的序号（按 level 升序，0 起）；100 表示「值班主管」这一站（paging.ts MANAGER_STAGE）
+  stage         Int              @default(0)
+  /// 本站已呼次数
+  attempt       Int              @default(0)
+  seq           Int              @default(0)
+  nextActionAt  DateTime?
+  targetUserId  String?
+  /// 这次呼叫呼过的全部人：他们都有确认权、能看这张单的只读摘要（即使不在工单的记录范围里）
+  targetUserIds String[]         @default([])
+  /// 投递任务已入队到哪一步（= seq 即已入队）；小于 seq 说明抢步后没来得及入队，tick 用同一 jobId 补投
+  enqueuedSeq   Int              @default(0)
+  /// 已实际通知到哪一步：单发与按人聚合的摘要都靠它避免同一步发两遍
+  notifiedSeq   Int              @default(0)
+  ackedAt       DateTime?
+  ackedById     String?
+  ackedByName   String?
+  /// WEB / TELEGRAM；HANDLED = 工单已进入处理中，呼叫随之结束（不计 MTTA）
+  ackVia        String?
+  /// 呼叫创建到确认的秒数（MTTA）
+  mttaSeconds   Int?
+  /// 每一步：[{ at, stage, level, attempt, userId, userName, channels, event, note }]，最多保留 50 条
+  history       Json             @default("[]")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([tenantId, dedupeKey])
+  @@index([status, nextActionAt])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@index([tenantId, ticketId])
+  @@index([tenantId, targetUserId, status])
+}
+
+enum OnCallHandoverStatus {
+  /// 已生成，等交班人写备注
+  OPEN
+  /// 交班人已提交，等接班人确认
+  SUBMITTED
+  ACCEPTED
+}
+
+/// 交接单：交接时刻自动生成，快照定格上一班的工单与在途事项
+model OnCallHandover {
+  id              String               @id @default(cuid())
+  tenantId        String
+  scheduleId      String
+  layerId         String
+  shiftStart      DateTime
+  shiftEnd        DateTime
+  fromUserId      String?
+  fromUserName    String?
+  toUserId        String?
+  toUserName      String?
+  status          OnCallHandoverStatus @default(OPEN)
+  snapshot        Json                 @default("{}")
+  notes           String?
+  aiSummary       String?
+  aiSummaryAt     DateTime?
+  submittedAt     DateTime?
+  submittedById   String?
+  submittedByName String?
+  acceptedAt      DateTime?
+  acceptedById    String?
+  acceptedByName  String?
+  acceptNote      String?
+  /// 交接时刻过去一阵子才生成（巡检停过）：照样建，但标出来，免得被当成准点交接
+  backfilled      Boolean              @default(false)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@unique([scheduleId, layerId, shiftEnd])
+  @@index([tenantId, createdAt(sort: Desc)])
+}

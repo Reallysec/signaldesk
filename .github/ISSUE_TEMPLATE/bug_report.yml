@@ -1,7 +1,7 @@
 name: Bug report
 description: Report a problem with SignalDesk
 title: "[Bug]: "
-labels: ["bug", "triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -66,6 +66,7 @@ body:
         - install.sh
         - Delivery bundle (manual docker compose)
         - GHCR image
+        - Built from source
         - Other
     validations:
       required: true

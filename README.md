@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/assets/signaldesk-mark.svg" width="96" height="96" alt="SignalDesk">
+  <img src="public/brand/signaldesk-mark.svg" width="96" height="96" alt="SignalDesk">
 </p>
 
 <h1 align="center">SignalDesk</h1>
@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/reallysec/signaldesk/releases"><img src="https://img.shields.io/github/v/release/reallysec/signaldesk?label=release&color=9A3412" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-EULA-9A3412" alt="License: SignalDesk EULA"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-9A3412" alt="License: AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/PostgreSQL-16-D9480F?logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <img src="https://img.shields.io/badge/deploy-Docker-2496ED?logo=docker&logoColor=white" alt="Deploy with Docker">
   <a href="https://reallysec.com/en/docs/signaldesk"><img src="https://img.shields.io/badge/docs-reallysec.com-343741" alt="Documentation"></a>
@@ -57,7 +57,8 @@ Copy `SignalDesk-<version>.tar.gz` to the target host, then:
 ```bash
 tar xzf SignalDesk-<version>.tar.gz && cd SignalDesk-<version>
 docker load -i SignalDesk-images-<version>.tar
-cp .env.example .env        # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET (openssl rand -hex 32), SEED_*
+cp .env.example .env        # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET (openssl rand -hex 32), the three URLs, SEED_*
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads   # the container runs as UID 65532
 docker compose up -d
 ```
 
@@ -66,7 +67,12 @@ docker compose up -d
 <details>
 <summary><b>Pull the image from GHCR instead</b></summary>
 
-The same image is published as `ghcr.io/reallysec/signaldesk:<version>`. Take `docker-compose.yml` and `.env.example` from the bundle or from the [download repository](https://github.com/reallysec/signaldesk), fill in `.env`, then `docker compose pull && docker compose up -d`.
+The same image is published as `ghcr.io/reallysec/signaldesk:<version>`. From this repository take [`docker-compose.release.yml`](docker-compose.release.yml) (save it as `docker-compose.yml`; the one in the repository root is the development stack) and [`deploy/bundle/.env.example`](deploy/bundle/.env.example) (save it as `.env` and fill it in), then:
+
+```bash
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads
+docker compose pull && docker compose up -d
+```
 
 </details>
 
@@ -74,12 +80,12 @@ HTTPS, reverse proxy, upgrade, backup and every `.env` key: [documentation](http
 
 ## Features
 
-Everything below is in the free Community Edition: up to 5 staff users, no limit on tickets, alerts or customer portal users.
+Everything below is in the free Community Edition, with no limit on users, tickets or alerts.
 
 - **Ticket lifecycle**: 7-state workflow, bulk actions, comments, timeline, ticket linking, attachments (local disk or S3 / MinIO), templates, CSV export.
 - **Alert ingestion**: Splunk, Elasticsearch, Wazuh and generic webhooks, with deduplication, entity correlation and storm suppression.
-- **SLA and assignment**: SLA rules, breach detection and warnings, business calendars, manual, round-robin and least-loaded assignment.
-- **AI**: on-demand analysis and AI-drafted closing reports on 11 built-in providers or any OpenAI-compatible endpoint, every call audited.
+- **SLA and assignment**: SLA rules, breach detection and warnings, business calendars, manual, round-robin and least-loaded assignment, multi-level escalation (L1 → L2 → L3), on-call schedules with multi-layer paging.
+- **AI**: automatic triage on ticket creation, on-demand analysis and AI-drafted closing reports on 11 built-in providers or any OpenAI-compatible endpoint, every call audited.
 - **Collaboration**: notifications to Teams, Feishu, DingTalk, WeCom, Slack, email and webhooks, real-time in-app push, knowledge base, playbooks.
 - **Access and audit**: 6 built-in roles, teams and user groups, TOTP two-factor auth, dashboards, asset CMDB, API keys, audit log.
 
@@ -90,9 +96,9 @@ Everything below is in the free Community Edition: up to 5 staff users, no limit
   </tr>
 </table>
 
-## Commercial editions
+## Enterprise Edition
 
-Enterprise adds the automation layer: **multi-level escalation** (L1 → L2 → L3 with group targets), **skill-matched and customer-owner assignment**, an **automation rule engine** with 7 trigger types, **automatic AI triage** on ticket creation, **AI guardrails**, **scheduled reports** and unlimited audit retention, plus **SSO** (SAML, OIDC, OAuth2, LDAP), **SCIM** provisioning and **multi-tenancy** for MSSPs. Every edition runs the same image: to upgrade, import the licence in Settings › License, with no reinstall and data staying where it is (or set `RSTLIC_LICENSE_TOKEN` and restart).
+Enterprise adds the layer for automation and scale: **skill-matched and customer-owner assignment**, an **automation rule engine** with 7 trigger types, **AI investigation** and approval-gated **AI response actions**, **AI guardrail settings and quotas** and **saved and scheduled reports**, plus **SSO** (SAML, OIDC, OAuth2, LDAP), **SCIM** provisioning, **multi-tenancy** for MSSPs and **high availability** across instances. The official image serves both editions: to upgrade, import the licence in Settings › License, with no reinstall and data staying where it is (or set `RSTLIC_LICENSE_TOKEN` and restart).
 
 <table>
   <tr>
@@ -107,20 +113,21 @@ Enterprise adds the automation layer: **multi-level escalation** (L1 → L2 → 
 | | Community | Enterprise |
 |---|:---:|:---:|
 | Everything under [Features](#features) | ✅ | ✅ |
-| Staff users (customer portal users are free) | 5 | unlimited |
-| **Multi-level escalation** (L1 → L2 → L3) with group targets | — | ✅ |
+| Staff users (customer portal users are free) | unlimited | as licensed |
 | **Skill-matched and customer-owner assignment** with load scoring | — | ✅ |
 | **Automation rule engine** (7 trigger types) | — | ✅ |
-| **Automatic AI triage** on ticket creation | — | ✅ |
-| **AI guardrails**: output limits, sensitive-word masking, per-tenant quota | — | ✅ |
-| **Scheduled reports** (CSV / JSON, email subscriptions), unlimited audit retention | — | ✅ |
+| AI output length cap and sensitive-word masking (configured through the API) | ✅ | ✅ |
+| **AI guardrail settings page** and **per-tenant daily AI quota** | — | ✅ |
+| **AI investigation** (read-only AWS / Splunk queries) and **AI response actions** (human approval, auto-rollback) | — | ✅ |
+| **Saved and scheduled reports** (CSV / JSON, email subscriptions) | — | ✅ |
 | In-product update channel | ✅ | ✅ |
 | SSO: SAML, OIDC, OAuth2, LDAP sync | — | ✅ |
 | SCIM user provisioning | — | ✅ |
 | Multi-tenant / MSSP: customer tenants, tenant switching, cross-tenant views | — | ✅ |
-| Support | community | priority |
+| High availability: live updates across instances | — | ✅ |
+| Support | community, optional [Professional Support](EDITIONS.md#professional-support) | priority, as agreed in your order |
 
-Assignment scoring and rule evaluation ship as encrypted modules; decryption keys are issued per host by the licence server. Details: [EDITIONS.md](EDITIONS.md). A 14-day trial unlocks every Enterprise feature: [console.reallysec.com](https://console.reallysec.com).
+Assignment scoring and rule evaluation ship as encrypted modules; decryption keys are issued per host by the licence server. A 14-day trial unlocks every Enterprise feature: [console.reallysec.com](https://console.reallysec.com).
 
 </details>
 
@@ -148,15 +155,17 @@ Assignment scoring and rule evaluation ship as encrypted modules; decryption key
 
 - **Questions and bugs**: open an [issue](https://github.com/reallysec/signaldesk/issues). See [SUPPORT](https://github.com/reallysec/signaldesk/blob/main/SUPPORT.md) for where to ask what.
 - **Security vulnerabilities**: do not open a public issue; follow the [security policy](https://github.com/reallysec/signaldesk/security/policy).
-- **Feature requests**: welcome as issues. The source code is not public, so pull requests are not accepted.
+- **Feature requests**: welcome as issues.
+- **Release and security notices**: on this repository, choose Watch › Custom and tick Releases and Security alerts.
+- **Pull requests**: welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). First-time contributors sign the [Contributor License Agreement](CLA.md).
 
 ## Licensing
 
-SignalDesk is proprietary software and its source code is not published. Use is governed by the [SignalDesk EULA](LICENSE):
+SignalDesk is open core:
 
-- **Community Edition**: free, no licence needed, up to 5 staff users on one node, including commercial use.
-- **Enterprise**: activated online or with an offline licence. Trials and licences: [console.reallysec.com](https://console.reallysec.com).
+- **Community Edition** is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only): free, no licence key, no user limit, including commercial use. It runs as a single instance; running several instances for high availability is an Enterprise feature. Features that are already open source stay open source; see the [commitment](EDITIONS.md#open-source-commitment).
+- **Enterprise Edition** adds the commercial features listed in [EDITIONS.md](EDITIONS.md) under the [commercial license](LICENSE-COMMERCIAL.md), which also lets you use the core for your own internal operations without the AGPL's obligations (no SaaS offering beyond what a multi-tenant licence allows, no redistribution). Activated online or with an offline licence. Trials and licences: [console.reallysec.com](https://console.reallysec.com).
 
-"SignalDesk", "RST", "Reallysec", "斯普朗克" and the product logos are trademarks of Reallysec. Third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+"SignalDesk", "RST", "Reallysec", "斯普朗克" and the product logos are trademarks of Reallysec and are not licensed under either license; see [TRADEMARKS.md](TRADEMARKS.md). Copyright and third-party notices: [NOTICE](NOTICE), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 © Anhui Reallysec Information Technology Ltd.

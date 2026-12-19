@@ -1,0 +1,186 @@
+# 交付包的 compose(scripts/build-release.sh 打包时改名为 docker-compose.yml,
+# 并把下面 APP_IMAGE_TAG 的默认值同步成包内版本)。
+#
+# 与 dev 的 docker-compose.yml 不同:app 服务用 **镜像 tag** 而非 build,
+# 这样 rst-update.sh 能在宿主 docker load 暂存镜像后,仅切换 .env 里的
+# APP_IMAGE_TAG 并重启即可上线新版本(在线更新)。
+#
+# 镜像名统一为 ghcr.io/reallysec/signaldesk:<版本>:交付包里 docker load 进来的、
+# 从 GHCR 拉的、在线更新加载的都是同一个名字,本地已有就不会去网上拉(离线主机可用)。
+#
+# 用法(交付包目录内,install.sh 会代做):
+#   cp .env.example .env    # 填 DB_PASSWORD / REDIS_PASSWORD / JWT_SECRET
+#   docker compose up -d
+# 在线更新安装:后台「设置 → 在线更新 → 立即安装」(updater 侧车),或宿主 bash rst-update.sh
+#
+# data/ 走宿主 bind mount:release-store 把已验证暂存写到 data/release/,
+# 宿主上的 rst-update.sh 直接读它(current.json + staging/<sha>)。
+# 容器以 UID 65532 运行,data/ 与 uploads/ 须归它所有(install.sh 会 chown)。
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: signaldesk
+      POSTGRES_USER: signaldesk
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U signaldesk']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    # 停机时先停接新请求、再等在途任务收尾（server/index.ts），默认 10 秒不够
+    stop_grace_period: 20s
+    # 在线更新的核心:镜像 tag 由 rst-update.sh 在 .env 里切换。
+    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}:${APP_IMAGE_TAG:-1.3.0}
+    restart: unless-stopped
+    # 主机指纹(SEC-FP-1):2026-09-15 起容器 MAC(本地管理地址)不再进指纹,容器指纹由
+    # ./data/license/license.json 里的 install secret 承载 —— 所以 ./data 必须是持久卷,
+    # 丢了它等于换机,已绑定的激活作废(max_nodes 命中上限)。钉 MAC 保留,无害。
+    mac_address: '02:42:ac:1d:00:01'
+    # .env 里其余配置(S3_*、SMTP、SIGNALDESK_UPDATE_CHECK 等)原样传进容器,不用逐项列;
+    # 下面 environment 里列出的键以 environment 为准。
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - '${APP_PORT:-3000}:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://signaldesk:${DB_PASSWORD:?set DB_PASSWORD in .env}@postgres:5432/signaldesk
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
+      API_DOMAIN: ${API_DOMAIN:-http://localhost:3000}
+      WEBSITE_DOMAIN: ${WEBSITE_DOMAIN:-http://localhost:3000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      # 在线许可证(从环境注入,绝不硬编码进仓)。
+      RSTLIC_LICENSE_TOKEN: ${RSTLIC_LICENSE_TOKEN:-}
+      RSTLIC_SERVER_URL: ${RSTLIC_SERVER_URL:-https://license.reallysec.com}
+      # SMTP 主机默认只挡环回 / 链路本地，内网中继放行；宿主机本地 MTA 才需要设 1。
+      OUTBOUND_ALLOW_PRIVATE_SMTP: ${OUTBOUND_ALLOW_PRIVATE_SMTP:-0}
+      # 首次启动建管理员账号。建完请从 .env 里删掉这三行。
+      SEED_ON_BOOT: ${SEED_ON_BOOT:-0}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      # 附件默认落本地 ./uploads。多实例部署必须改用 S3/MinIO,否则附件会丢。
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      STORAGE_LOCAL_ROOT: /app/uploads
+    volumes:
+      # 暂存的 release 落到宿主 ./data/release,rst-update.sh 直接读;
+      # ./data/license 是激活状态与容器指纹,./uploads 是附件 —— 三者都要进备份。
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    # default:数据库 / Redis / 对外端口;updater:只用来调 updater 侧车(internal,不出网)
+    networks:
+      - default
+      - updater
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', '/nodejs/bin/node', '-e', "fetch('http://localhost:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # 一键安装的执行端(1.2.5 起)。安全边界:
+  #   - 只有它挂 docker.sock(= 宿主 root),app 不挂;它只做「安装当前已暂存的版本」这一件事。
+  #   - 不发布端口,只在 internal 网络 updater 上让 app 访问;每个请求带 UPDATER_TOKEN(install.sh 生成在 .env)。
+  #   - 装前把暂存文件拷到私有目录,用**当前运行的** app 镜像里的 verify-release 重新验签 + 核对 sha256、
+  #     拒绝降级(docker run --network none,只读挂载),不通过不 docker load。
+  # 安装目录按宿主同一绝对路径挂进来(SIGNALDESK_DIR,默认 /opt/signaldesk):compose 里的相对路径
+  # (./data 等)由 compose CLI 解析成绝对路径交给 dockerd,路径不同就会挂错目录;项目名取本容器的
+  # compose 标签,保证操作的是同一个项目。
+  # 镜像 tag 用独立的 UPDATER_IMAGE_TAG(install.sh 写入,一键安装不改它),绝不在运行中替换 updater 自己:
+  # 一键安装只重建 app(--no-deps app);updater 换新版只在重跑 install.sh 时发生。why 不跟 APP_IMAGE_TAG:
+  # 回滚到 1.2.4 及以前后,完整 docker compose up 会去找不存在的 1.2.4-updater 镜像,离线主机直接中止。
+  updater:
+    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}-updater:${UPDATER_IMAGE_TAG:-1.3.0}
+    restart: unless-stopped
+    # 不用 env_file:.env 里的数据库 / JWT 等密钥与它无关,只给它需要的几项
+    environment:
+      UPDATER_TOKEN: ${UPDATER_TOKEN:-}
+      SIGNALDESK_DIR: ${SIGNALDESK_DIR:-/opt/signaldesk}
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-}
+      IMAGE_REPO: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}
+      HEALTH_URL: http://app:3000/api/health
+    working_dir: ${SIGNALDESK_DIR:-/opt/signaldesk}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${SIGNALDESK_DIR:-/opt/signaldesk}:${SIGNALDESK_DIR:-/opt/signaldesk}
+    networks:
+      - updater
+
+  # 每日 pg_dump 到 ./backups,保留 30 天。
+  # 还原步骤见 docs/operations.md。
+  pg-backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: signaldesk
+      PGPASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      PGDATABASE: signaldesk
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # 启动后先等 app 就绪（最多 30 分钟）再做第一次备份。app 就绪 = 数据库迁移已跑完：
+        # 升级时 compose 会同时重启这里，pg_dump 一上来就持有全部表的锁，迁移只能干等它导完。
+        # 备份先写 .part，gzip -t 校验通过才改成正式文件名：被中途杀掉（升级时 compose 重建本容器）
+        # 只会留下 .part，不会留下一个看着正常、还原时却丢数据的 .sql.gz。
+        # sleep / pg_dump 都放后台再 wait：sh 做 PID 1 时，前台命令跑完才处理信号，trap 才能及时生效。
+        PART=""
+        trap 'echo "[Backup] stopping"; [ -n "$$PART" ] && rm -f "$$PART"; exit 0' TERM INT
+        # 1.1.x 的备份命令直接写 .sql.gz，升级时被强杀会留下截断的正式文件：启动时校验近两天的备份，
+        # 坏的改名为 .broken，免得有人拿它还原（.broken 按保留期一并清理）
+        for f in $$(find /backups -name "*.sql.gz" -mtime -2); do
+          gzip -t "$$f" 2>/dev/null || { mv "$$f" "$$f.broken"; echo "[Backup] incomplete backup renamed: $$f.broken"; }
+        done
+        i=0
+        until wget -q -T 5 -O /dev/null http://app:3000/api/health/ready || [ "$$i" -ge 180 ]; do i=$$((i + 1)); sleep 10 & wait $$!; done
+        while true; do
+          FILENAME="/backups/signaldesk_$$(date +%Y%m%d_%H%M%S).sql.gz"
+          PART="$$FILENAME.part"
+          (set -o pipefail; pg_dump | gzip > "$$PART") & wait $$!
+          if [ $$? -eq 0 ] && gzip -t "$$PART"; then mv "$$PART" "$$FILENAME"; echo "[Backup] Done: $$FILENAME"; else echo "[Backup] FAILED: $$FILENAME"; rm -f "$$PART"; fi
+          PART=""
+          find /backups -name "*.sql.gz" -mtime +$${BACKUP_RETENTION_DAYS} -delete
+          find /backups -name "*.sql.gz.part" -delete
+          find /backups -name "*.sql.gz.broken" -mtime +$${BACKUP_RETENTION_DAYS} -delete
+          sleep 86400 & wait $$!
+        done
+
+volumes:
+  pg_data:
+  redis_data:
+
+networks:
+  # app 与 updater 专用:internal,不出网、不经宿主端口
+  updater:
+    internal: true

@@ -1,0 +1,31 @@
+dn: ou=users,dc=signaldesk,dc=test
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=signaldesk,dc=test
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=ldap.zhang,ou=users,dc=signaldesk,dc=test
+objectClass: inetOrgPerson
+uid: ldap.zhang
+cn: LDAP Zhang
+sn: Zhang
+givenName: Zhang
+mail: ldap.zhang@signaldesk.test
+userPassword: Ldap@2026x
+
+dn: uid=ldap.li,ou=users,dc=signaldesk,dc=test
+objectClass: inetOrgPerson
+uid: ldap.li
+cn: LDAP Li
+sn: Li
+givenName: Li
+mail: ldap.li@signaldesk.test
+userPassword: Ldap@2026x
+
+dn: cn=soc-ldap,ou=groups,dc=signaldesk,dc=test
+objectClass: groupOfNames
+cn: soc-ldap
+member: uid=ldap.zhang,ou=users,dc=signaldesk,dc=test
+member: uid=ldap.li,ou=users,dc=signaldesk,dc=test

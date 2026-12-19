@@ -1,0 +1,164 @@
+---
+title: 备份与恢复
+description: 备份四样东西，以及一次真正的恢复演练
+---
+
+<Callout type="warn" title="没演练过的备份不算备份">
+备份文件存在、大小正常、定时任务状态为绿，这三条都不能证明它能恢复出一个可用的数据库。
+常见的失败在恢复时才暴露：`pg_dump` 连的是空库、附件没有纳入备份范围、
+或者 `.env` 丢失导致会话密钥不匹配。
+
+本页的重点是最后一节的演练流程，前面的命令是准备工作。
+</Callout>
+
+## 备份范围
+
+| 对象 | 内容 | 只备份数据库的后果 |
+|---|---|---|
+| PostgreSQL | 全部业务数据 | 无 |
+| `./uploads` | 附件与头像 | 工单记录完整，附件全部 404 |
+| `./data` | 许可证激活状态 | 企业版需重新激活，反复占用绑机名额 |
+| `.env` | 全部密钥 | `JWT_SECRET` 丢失导致全员被登出，数据库口令丢失导致连不上库 |
+
+`STORAGE_DRIVER=s3` 时附件存放在对象存储而非 `./uploads`，
+此时需要确认对象存储侧已有独立的备份策略，避免两边都以为对方已备份。
+
+## 数据库
+
+```bash
+cd /opt/signaldesk
+mkdir -p backups
+docker compose exec -T postgres pg_dump -U signaldesk signaldesk \
+  | gzip > backups/signaldesk-$(date +%F).sql.gz
+ls -lh backups/signaldesk-$(date +%F).sql.gz
+```
+
+`exec -T` 中的 `-T` 不能省略。省略后 Docker 会分配一个 TTY，输出中混入控制字符，
+文件大小看起来正常，恢复时报 `syntax error at or near`。
+
+验证备份文件可解压且内容完整：
+
+```bash
+gunzip -t backups/signaldesk-$(date +%F).sql.gz && echo "gzip ok"
+gunzip -c backups/signaldesk-$(date +%F).sql.gz | tail -1
+# 期望最后一行是 -- PostgreSQL database dump complete
+```
+
+二进制部署直接调用 `pg_dump`：
+
+```bash
+pg_dump -U signaldesk signaldesk | gzip > /opt/signaldesk/backups/signaldesk-$(date +%F).sql.gz
+```
+
+容器部署中 `pg-backup` 服务已经每日备份到 `./backups/`，默认保留 30 天，由 `.env` 的
+`BACKUP_RETENTION_DAYS` 调整。只有 `.sql.gz` 是完整备份，`.part` 和 `.broken` 不能用来恢复。
+二进制部署需要自行添加 crontab：
+
+```bash
+0 2 * * * pg_dump -U signaldesk signaldesk | gzip > /opt/signaldesk/backups/signaldesk_$(date +\%Y\%m\%d).sql.gz && find /opt/signaldesk/backups -name "*.sql.gz" -mtime +30 -delete
+```
+
+crontab 中的 `%` 必须转义成 `\%`，否则 cron 将其解释为换行，命令被截断在 `date +` 处，
+每天静默失败，而 `crontab -l` 看起来正常。添加后核对一次：
+
+```bash
+crontab -l | grep pg_dump
+grep CRON /var/log/syslog | tail -5
+```
+
+## 附件与许可证状态
+
+两个目录都在安装目录下，直接打包：
+
+```bash
+sudo tar czf backups/uploads-$(date +%F).tar.gz uploads        # 附件与头像
+sudo tar czf backups/license-$(date +%F).tar.gz data/license   # 许可证激活状态，权限敏感
+```
+
+社区版没有激活状态，`data/license` 可能不存在，第二条可以跳过。
+
+`data/license` 中含 `session_secret`（心跳 HMAC 密钥），按 0700 管理，
+不要放入任何全局可读的备份路径。
+
+`.env` 是明文密钥文件，不要与数据库备份放在同一目录，那等于把数据库和密钥一并交出。
+放入密钥管理系统，或至少加密后单独存放：
+
+```bash
+gpg -c --cipher-algo AES256 .env      # 生成 .env.gpg
+```
+
+## 恢复
+
+```bash
+cd /opt/signaldesk
+docker compose stop app                        # 先停应用，避免边写边恢复
+
+# 清空当前库。不可恢复，执行前确认手上的备份可用
+docker compose exec -T postgres psql -U signaldesk -d signaldesk \
+  -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+
+gunzip -c backups/signaldesk-2026-09-10.sql.gz \
+  | docker compose exec -T postgres psql -U signaldesk -d signaldesk -v ON_ERROR_STOP=1
+
+sudo tar xzpf backups/uploads-2026-09-10.tar.gz   # 解回 ./uploads，保留属主
+
+docker compose up -d app
+```
+
+清空这一步不能省略。`pg_dump` 的默认输出不会先删表，灌进一个已有数据的库会报表已存在。
+`ON_ERROR_STOP=1` 让它在第一个错误处停下，而不是带着缺口继续。
+
+## 恢复演练
+
+每季度执行一次，在另一台机器上进行，不要在生产环境验证备份。
+
+```bash
+# 1. 在一台干净的机器上准备一套空环境
+mkdir /tmp/sd-drill && cd /tmp/sd-drill
+cp /path/to/backup/docker-compose.yml .   # 生产安装目录里的那份
+cp /path/to/backup/.env .              # 用备份出来的那份 .env，不是新生成的
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads
+docker compose up -d postgres redis
+
+# 2. 恢复数据库与附件（新库是空的，不用先清空）
+gunzip -c signaldesk-2026-09-10.sql.gz \
+  | docker compose exec -T postgres psql -U signaldesk -d signaldesk -v ON_ERROR_STOP=1
+sudo tar xzpf uploads-2026-09-10.tar.gz
+
+# 3. 启动
+docker compose up -d app
+```
+
+演练通过的判据不是服务启动成功，而是下面五条全部成立。
+
+| 检查项 | 验证的内容 |
+|---|---|
+| 用备份当天的某个真实账号能登录 | `.env` 中的 `JWT_SECRET` 与数据库匹配 |
+| 工单总数与备份当天一致 | `pg_dump` 连的是正确的库 |
+| 打开一张带附件的工单，附件可下载 | 附件目录已纳入备份 |
+| 审计日志能查到备份前一天的记录 | 保留策略未提前清理数据 |
+| 企业版：许可证状态不是 `INVALID` | `data/license` 已恢复 |
+
+工单总数可以直接查库核对：
+
+```bash
+docker compose exec -T postgres psql -U signaldesk signaldesk -At \
+  -c 'SELECT count(*) FROM "Ticket" WHERE "isDeleted" = false;'
+```
+
+任何一条不通过说明备份策略存在缺口。演练结束后清理环境：
+
+```bash
+docker compose down -v && cd / && sudo rm -rf /tmp/sd-drill
+```
+
+## 保留周期
+
+30 天滚动备份可以应对误删和升级失败，无法应对「两个月前某个配置被改坏，现在才发现」。
+建议额外保留月度归档：
+
+```bash
+0 3 1 * * cp "$(ls -t /opt/signaldesk/backups/signaldesk*.sql.gz | head -1)" /mnt/archive/signaldesk/
+```
+
+归档目录应位于另一块磁盘或另一台机器。与生产同盘的备份只能防误删，无法防磁盘故障。

@@ -1,0 +1,115 @@
+---
+title: 系统需求
+description: 装之前先确认机器扛得住
+---
+
+## 硬件
+
+| 规模 | CPU | 内存 | 磁盘 |
+|---|---|---|---|
+| 试用 / 小团队（每天 50 单以内） | 2 核 | 4 GB | 40 GB |
+| 生产（每天 500 单以内） | 4 核 | 8 GB | 100 GB SSD |
+
+三类资源的消耗模式差别很大，扩容时不要按同一比例加。
+
+**内存**主要被 PostgreSQL 的共享缓冲区和 Node 进程占用。低于 4 GB 时，
+告警风暴期间容器可能被 OOM Killer 终止，进程直接消失，应用日志里不会留下任何记录。
+确认方法：
+
+```bash
+docker inspect $(docker compose ps -q app) --format '{{.State.OOMKilled}}'
+# true 表示被 OOM Killer 终止过
+```
+
+**磁盘**主要被 PostgreSQL 和附件占用。决定增长速度的是告警量，不是工单数量。每条告警都会保存原始载荷（`rawPayload` 字段），一条完整的 SIEM 事件
+在几 KB 到几十 KB 之间。按每天十万条、平均 8 KB 估算，一天约 800 MB。
+告警不会自动清理，按这个速度规划磁盘，并在采集侧先收敛告警。
+
+**CPU** 平时负载很低。峰值出现在批量导出、报表生成和 SLA 扫描三者重叠的时刻。
+
+单机能承载就不必上多实例。多实例高可用是企业版功能；要上多实例时，存储驱动必须先改，见下文存储一节。
+
+## 软件
+
+容器部署对宿主机的要求只有 Docker。
+
+| 组件 | 最低版本 | 检查命令 |
+|---|---|---|
+| Docker | 24.x | `docker --version` |
+| Docker Compose | v2 | `docker compose version` |
+
+应用镜像已包含 Node.js 24 与全部运行时依赖，PostgreSQL 和 Redis 各用官方镜像，宿主机不需要另装。
+
+Compose 必须是 v2。编排文件使用了 `depends_on` 的 `condition: service_healthy`，
+v1 会静默忽略该条件，应用在数据库就绪之前启动，首次迁移失败并输出：
+
+```
+Error: P1001: Can't reach database server at `postgres`:`5432`
+```
+
+这条日志容易被误判为数据库安装有问题，实际是启动顺序。
+
+自行编译或[二进制部署](binary-install)时，宿主机需要准备：
+
+| 组件 | 最低版本 | 用途 |
+|---|---|---|
+| Node.js | 22.12（建议 24 LTS） | 运行时，更低版本无法启动 |
+| PostgreSQL | 16 | 主数据库 |
+| Redis | 7 | 缓存与 BullMQ 队列 |
+
+Redis 不是可选组件。通知投递、SLA 扫描、报表生成、邮件建单轮询全部运行在 BullMQ 上。
+Redis 不可用时界面可以打开、工单可以创建，但通知不会发出、SLA 不会挂载，
+要等 Redis 恢复后才补上。应用日志里会有 `[Redis] 连接错误`。
+
+## 网络
+
+| 端口 | 用途 | 是否对外发布 |
+|---|---|---|
+| 3000 | Web 与 API | 是，可由反向代理转发 |
+| 5432 | PostgreSQL | 否，仅容器网络内使用 |
+| 6379 | Redis | 否，仅容器网络内使用 |
+
+默认编排文件不发布 5432 和 6379 到宿主机。修改前先确认确有必要：一个带口令但暴露在
+公网的 Redis，等于把队列和会话缓存交给外部。
+
+确认当前监听情况：
+
+```bash
+docker compose ps --format 'table {{.Service}}\t{{.Ports}}'
+ss -tlnp | grep -E ':(3000|5432|6379)'
+```
+
+社区版运行期间不需要外网，每天一次的 GitHub 新版本检查可用 `SIGNALDESK_UPDATE_CHECK=0` 关闭。企业版的激活与心跳需要访问许可证服务器，
+气隙环境使用离线许可证，见[版本与授权](/docs/editions)。
+
+## 存储
+
+默认 `STORAGE_DRIVER=local`，附件和头像写在安装目录的 `./uploads`。
+
+多实例部署必须改为 S3 或 MinIO。本地驱动下，附件写在哪个实例上就只有那个实例能读到。
+表现为上传成功、列表里存在，但刷新几次后间歇性打不开，因为请求被负载均衡分到了另一个
+实例。这个现象容易被归因为网络抖动。
+
+```ini
+STORAGE_DRIVER=s3
+S3_BUCKET=signaldesk
+S3_REGION=us-east-1
+S3_ENDPOINT=http://minio:9000   # AWS S3 留空
+S3_FORCE_PATH_STYLE=true        # MinIO 填 true，AWS S3 填 false
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+```
+
+切换驱动不会迁移已有文件。已经用 local 跑过一段时间的实例，需要先把 `./uploads`
+里的内容同步到对象存储，再改配置：
+
+```bash
+aws s3 sync ./uploads s3://signaldesk/ --endpoint-url http://minio:9000
+```
+
+## 浏览器
+
+支持 Chrome、Edge、Firefox、Safari 的最近两个大版本，不支持 IE。
+
+实时推送使用 SSE，要求浏览器与链路上的所有代理都不缓冲响应体。企业内网的透明代理和
+安全网关是最常见的干扰来源，症状与排查方法见[反向代理](reverse-proxy)。

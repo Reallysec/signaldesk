@@ -1,0 +1,93 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Dependencies
+node_modules
+
+# Build
+dist
+dist-server
+dist-ssr
+
+# Environment — never commit plaintext secrets.
+# SOPS-encrypted files may be committed; their suffix is their content name
+# (e.g. secrets/signaldesk.prod.env) while plaintext variants end in .plain
+# or .decrypted and live only locally.
+.env
+.env.local
+.env.*.decrypted
+.env.*.plain
+*.local
+secrets/*.env
+secrets/*.yaml
+!secrets/*.example
+!secrets/*.sops.yaml
+!secrets/*.sops.env
+
+# age private keys (public keys live in .sops.yaml and are safe)
+*.age
+age-key*.txt
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma dev
+prisma/migrations/dev/
+
+# Docker volumes
+postgres_data/
+redis_data/
+
+# Backups
+backups/
+
+# Test
+coverage/
+
+# Uploads
+uploads/
+
+# Local tooling state
+.claude/
+memory/
+
+# RST 授权(SEC-CC-1):premium 明文与数据钥匙绝不进 git;只提交密封密文 + 运行时状态目录不进 git
+server/premium/*.cjs
+server/premium/*.premium.*
+*.dk
+.rstlic.dk
+data/license/
+
+# 在线更新暂存(本地运行产物,勿提交)
+data/release/
+.env.release
+
+# Serena MCP 本地缓存/索引，不入库
+.serena/
+
+# Docker Compose 本地覆盖（端口冲突等机器特定配置），不入库
+docker-compose.override.yml
+
+# 独立的 Remotion 子项目，自带一份依赖未安装的 eslint.config.mjs
+SignalDesk-video/
+
+.tanstack/
+
+# 交付包产物（scripts/build-release.sh）
+dist-release/

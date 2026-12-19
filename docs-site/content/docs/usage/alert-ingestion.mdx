@@ -1,0 +1,270 @@
+---
+title: 接入你的监控系统
+description: 把任何监控系统接进来
+---
+
+把任何监控或告警系统接进 SignalDesk，让它自动建单、挂 SLA、按排班分派。
+适用于 Zabbix、Prometheus、动环平台、BMS/DCIM 网关，以及任何能发 HTTP POST 的系统。
+
+> 契约由 `tests/server/alert-webhook-contract.test.ts` 守着。改本文任何字段定义，
+> 必须同步改那个用例，反之亦然。
+
+## 1. 三步接入
+
+**第 1 步，建 Webhook 配置。** 进入接入、Webhook 接入，新建一条并取得 `secret`。
+页面顶部直接给出了本实例的上报地址。也可以走 API：`POST /api/configs/webhooks`。
+
+![Webhook 接入：上报端点、配置列表、每条配置的 secret 与成功/失败计数](/img/integrations-webhook.webp)
+
+列表上的「请求 / 成功 / 失败」三个计数可以用来确认请求是否到达。失败数只统计签名错误；
+`secret` 填错（401）和限流（429）不计数，要看上报方收到的状态码。三个数都不变、
+上报方也没收到响应，问题在网络或证书层，见 [HTTPS 配置](/docs/install/https)。
+
+**第 2 步，让监控系统 POST 过来。**
+
+```
+POST https://<你的域名>/api/alerts/webhook/<provider>
+Authorization: Bearer <secret>
+Content-Type: application/json
+```
+
+`<provider>` 填一个能识别来源的名字，例如 `zabbix`、`bms`、`dcim`、`nms`。
+不需要事先在 SignalDesk 里登记这个名字。除内置的 `splunk`、`elk`、`wazuh` 走各自的
+原生格式解析外，其余一律按下文的通用格式处理。
+
+**第 3 步，验证。** 查看 Webhook 列表，成功次数会增长，签名错误会记下最后一次的原因。
+
+## 2. 通用格式
+
+实际必填的只有 `title`，其余全部可选。但建议同时提供 `ruleName` 和主机名，
+理由见第 3 节的去重。
+
+```jsonc
+{
+  "title":       "机房 A 冷通道温度越限",     // 建议必给，缺失显示为 "Alert"
+  "description": "3 号点位 38.2℃，阈值 35℃",
+  "severity":    "HIGH",                      // 见第 4 节，缺失或认不出为 MEDIUM
+  "alertId":     "12345",                     // 缺失自动生成 ALT-<时间戳>
+  "ruleName":    "冷通道温度 > 35",           // 见第 3 节
+  "hostnames":   ["crac-a-03"],               // 见第 3 节
+  "category":    "暖通",                      // 用于分派规则与自动化条件
+  "tags":        ["hvac", "roomA"],
+  "alertTime":   "2026-09-07T10:00:00Z",      // ISO 8601，非法值回落当前时间
+  "fingerprint": "",                          // 见第 3 节，通常留空让系统生成
+  "sourceIps":   [],
+  "destIps":     [],
+  "usernames":   []
+}
+```
+
+有些系统的模板不方便改字段名，下列键名等价，左右任选其一：
+
+| 规范名 | 别名 |
+|---|---|
+| `alertId` | `id` |
+| `title` | `name` |
+| `description` | `message` |
+| `severity` | `priority` |
+| `ruleName` | `rule_name` |
+| `sourceIps` | `src_ip` |
+| `destIps` | `dest_ip` |
+| `hostnames` | `host` |
+| `usernames` | `user` |
+| `alertTime` | `timestamp` |
+
+数组字段接受标量：`"host": "ups-01"` 与 `"hostnames": ["ups-01"]` 等价，
+单主机时不必包成数组。
+
+## 3. 去重：fingerprint 决定一切
+
+同一租户下，相同 fingerprint 的活跃告警只会存在一条。重复上报只增加 `occurrenceCount`，
+不会重复建单。这是告警风暴下唯一的保护机制。
+
+`fingerprint` 留空时（推荐），系统按 `ruleName` 加主实体生成。
+主实体的取用优先级为：主机名、源 IP、用户名、目标 IP。自行填写时原样使用，
+仅在你的系统已有稳定事件 ID 时才这么做。
+
+关键是不要把动态数值写进 `ruleName`：
+
+```jsonc
+// 正确：标题带数值无所谓，指纹锚定规则名加主机
+{ "title": "冷通道温度 38.2℃", "rule_name": "冷通道温度 > 35", "host": "crac-a-03" }
+{ "title": "冷通道温度 39.7℃", "rule_name": "冷通道温度 > 35", "host": "crac-a-03" }
+// 上面两条指纹相同，合并成一条告警加一张工单
+
+// 错误：规则名带了数值，每次采样指纹都不同，去重完全失效
+{ "rule_name": "冷通道温度 38.2 超过 35", "host": "crac-a-03" }
+```
+
+`ruleName` 与所有主实体字段全部缺失时，只能退回对 `title` 做哈希。标题一变指纹就变，
+去重形同虚设。因此务必提供 `ruleName` 和主机名。
+
+### 恢复事件
+
+告警恢复时再发送一次同指纹的报文（同 `ruleName` 与主机，或同一个 `fingerprint`），并带上以下任一字段：
+
+| 字段 | 取值 | 适用 |
+|---|---|---|
+| 顶层 `status` | `resolved` / `recovered` / `ok` | 通用格式 |
+| 顶层 `event_type` | `recovery` / `resolved` | 通用格式（如 Zabbix media type） |
+| 结果行 `sd_event_type` | `recovery` / `resolved` | Splunk，在 SPL 中 `\| eval sd_event_type="recovery"`（Splunk 只认这个字段） |
+
+同指纹的活跃告警会被置为已解决，不新建告警或工单。没有匹配的活跃告警时返回 `recovered: false`，无需重试。
+恢复事件必须带 `fingerprint` 或规则名，只能解决同一来源、同一 API Key 送进来的告警；
+安全告警（带 MITRE 或安全标签、来自已知安全来源，或来源不是已知运维来源且报文未声明 sd_class="ops"）默认不接受恢复事件，可在告警策略中开启。
+开启「全部恢复则自动解决工单」后，只有分类属于运维类、所有告警来自运维告警来源且都不是安全告警的工单才会自动解决。
+未解决时一律只返回 `recovered: false`。轮换接入 API Key 后，轮换前入库的告警收不到新 Key 发来的恢复事件，需人工处理。
+
+### 安全告警与运维告警
+
+安全告警不能被维护窗口 / 静默压制、不接受恢复事件、不会被自动解决、不受计数阈值约束。判定规则（来源名不区分大小写，去掉 `-` `_` 后比较）：
+
+- 带 MITRE 或安全标签（Splunk ES 特征、Elastic Security 检测、Copilot、`security` / `security:*` 标签）：安全；
+- 已知安全来源（fortigate、paloalto、cloudflare、waf、imperva、f5、crowdstrike、sentinelone、defender、suricata、snort、zeek、
+  elastic、kibana、wazuh、aws、guardduty、securityhub、qualys、tenable 等）：安全；
+- 已知运维来源（只收纯监控来源：zabbix、cloudwatch、nagios、icinga、uptime 类、pingdom、bms、dcim）：运维；
+- 其余来源默认按安全，报文声明 `sd_class="ops"` 才算运维：splunk、elk、other、未登记的名字，以及会承载安全告警的汇聚 / 转发平台
+  （prometheus、alertmanager、grafana、datadog、newrelic、pagerduty、opsgenie）。
+
+经 Splunk / ELK / 自定义来源进来的运维告警，在 SPL 末尾加 `| eval sd_class="ops"`，ELK Watcher 或通用格式在报文顶层带
+`"sd_class": "ops"`；Prometheus / Alertmanager 在告警规则的 `labels` 里加 `sd_class: ops`（批量报文需 `commonLabels` 或每条 alert 都声明）。
+报文自带的 `source:*`、`sd_class:*` 标签会被丢弃。多值时须全部为 `ops`；报文带安全特征时即使声明了 ops 仍按安全处理。
+同指纹后续上报的严重度只升不降，安全标签只增不减。
+
+维护窗口 / 静默的结束摘要每 5 分钟巡检一次，只回看最近 8 天内结束的规则；后台 worker 停机超过 8 天会丢失这期间的摘要。
+## 4. 严重度与工单优先级
+
+`severity` 大小写不敏感，按下表归一，再映射成工单优先级。表里的数字只用于通用格式：
+Splunk 的数字严重度是 1 最低（`1` 为 INFO，`5`、`6` 为 CRITICAL），Wazuh 按 `rule.level` 换算（12 以上为 CRITICAL）。
+
+| 可填的值 | 归一为 | 工单优先级 |
+|---|---|---|
+| `CRITICAL` `FATAL` `EMERGENCY` `1` | CRITICAL | P1 |
+| `HIGH` `ERROR` `MAJOR` `2` | HIGH | P2 |
+| `MEDIUM` `WARNING` `MODERATE` `3` | MEDIUM | P3 |
+| `LOW` `MINOR` `4` | LOW | P4 |
+| `INFO` `INFORMATIONAL` `5` | INFO | P4 |
+
+无法识别的值一律归为 MEDIUM 并映射到 P3，且不返回错误。填错不会有任何提示，
+请对照本表填写。
+
+默认 INFO 级告警只入库、不建单。这是升级后的行为变化：升级前 INFO 告警会建 P4 工单。
+如需保持旧行为，在「自动化 → 告警策略」把最低建单严重度改回「信息」，或按来源覆盖。计数阈值不压 HIGH 及以上的告警与安全告警。
+维护窗口与静默命中的告警同样只入库不建单，响应中带 `suppressed: true` 与 `suppressReason`；默认不压安全告警。
+
+## 5. 签名校验
+
+可选，公网暴露时建议开启。在 Webhook 配置里打开「验证签名」，之后每个请求需要带：
+
+```
+X-Webhook-Signature: sha256=<HMAC-SHA256(请求原始 body, secret) 的 hex>
+```
+
+签名头名称可在配置里修改，`sha256=` 前缀可带可不带。Node.js 计算示例：
+
+```js
+const sig = require('crypto').createHmac('sha256', secret).update(rawBody).digest('hex')
+```
+
+比对采用常量时间算法，不会通过响应时间泄漏 HMAC。
+
+## 6. 限流
+
+单个 Webhook 有每分钟上报配额，默认 300，由 `WEBHOOK_RATE_LIMIT_PER_MIN` 调整。
+超出返回 429。建单链路每个请求都要多次读写数据库，这道闸用于防止一次告警风暴打穿数据库。
+
+采集层也需要做收敛。告警抑制、依赖关系、恢复通知合并都应该在监控系统里完成再发送。
+一台核心交换机故障带出两百条下游告警时，那两百条不应该都变成工单。
+
+## 7. 接入示例
+
+**Zabbix** 用 Media Type（Script 类型）推送。脚本可直接输出通用格式，
+无需在 SignalDesk 侧适配：
+
+```javascript
+// Zabbix → SignalDesk
+var params = JSON.parse(value)
+
+// Zabbix 的严重度必须显式映射，不能透传：
+//   Zabbix 是 0 未分类 到 5 灾难，数字越大越严重
+//   第 4 节的数字列是 syslog 风格，1 最严重，方向相反，直接传数字会把灾难映成 P4
+//   而 {EVENT.SEVERITY} 返回的是名字（"Disaster" 等），也不在第 4 节的表里
+var SEVERITY = {
+  'Disaster':       'CRITICAL',
+  'High':           'HIGH',
+  'Average':        'MEDIUM',
+  'Warning':        'MEDIUM',
+  'Information':    'INFO',
+  'Not classified': 'INFO',
+}
+
+var req = new HttpRequest()
+req.addHeader('Content-Type: application/json')
+req.addHeader('Authorization: Bearer ' + params.token)
+
+var payload = {
+  alertId:     params.eventId,
+  title:       params.eventName,
+  description: params.eventOpdata || params.eventName,
+  severity:    SEVERITY[params.eventSeverity] || 'MEDIUM',
+  rule_name:   params.triggerName,     // 触发器名，不含当前测量值
+  host:        params.hostName,
+  category:    params.hostGroup,
+  tags:        params.eventTags ? params.eventTags.split(',') : [],
+  timestamp:   params.eventTime,
+}
+
+var resp = req.post(params.url + '/api/alerts/webhook/zabbix', JSON.stringify(payload))
+// 任何 2xx 都算成功：201 = 新告警（新建工单，或归并进已有工单，响应带 correlated: true），
+// 200 = 重复告警已去重（响应带 deduplicated: true）。只认 200 会把每条新告警判成失败并重试
+var status = req.getStatus()
+if (status < 200 || status >= 300) throw 'SignalDesk 返回 ' + status + ': ' + resp
+return resp
+```
+
+返回码：`201` 表示新告警已入库（新建了工单，或按关联规则归并进已有工单，响应里
+`correlated: true`）；`200` 表示与活跃告警指纹相同、按重复去重（`deduplicated: true`，只累加
+次数）。两者都是成功。脚本要按 2xx 判断，不要写死 `200`，否则 Zabbix 会把每条新告警标成
+发送失败并反复重试。
+
+这段里有两个会静默出错的点。第一，`rule_name` 要用触发器名而不是事件名。
+事件名常带当前测量值（「温度 38.2℃」），每次采样都不同，去重直接失效。
+第二，严重度必须显式映射不能透传数字，方向相反，透传会把最严重的告警变成 P4，
+且不报错，直到某次真实事故躺在 P4 队列里无人查看。
+
+同类映射对任何厂商都要做一遍，先确认对方的数值方向，不要假设与第 4 节一致。
+
+**Prometheus / Alertmanager** 的 webhook payload 格式固定，且一个 POST 携带
+`alerts[]` 数组，不能直接送入。中间需要一个拆包脚本，逐条转成通用格式再 POST。
+拆包脚本属于部署侧适配，不在产品内，因为每套 Alertmanager 的 label 命名都不同。
+
+**Splunk / Splunk ES** 用随产品提供的告警动作插件 `signaldesk_alert`，不要用 Splunk
+自带的 Webhook 动作：它只能填 URL、带不了 `Authorization` 头，SignalDesk 会回 401。
+装好插件后在它的设置页填 SignalDesk 地址和 API Key（Key 加密存进 Splunk 凭据库），之后在
+告警或 ES 关联规则的动作里选「Send to SignalDesk」；ES 的 notable 上它也出现在 Adaptive
+Response 列表里。去重按「规则名 + 主实体」，同一条规则命中不同主机会各自建单；严重度优先取
+ES 的 `urgency`；风险类 notable 的 `risk_object` 会按类型落到用户名、源 IP 或主机。
+
+**通用自测**用 curl：
+
+```bash
+curl -X POST https://<域名>/api/alerts/webhook/test \
+  -H "Authorization: Bearer <secret>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"接入测试","severity":"LOW","rule_name":"conn-test","host":"probe-01"}'
+```
+
+返回 `{"success":true,"data":{"alertId":"...","ticketId":"...","ticketNumber":"..."}}` 即接通。
+重复执行会看到 `"deduplicated":true`，说明去重也正常。
+
+## 8. 排查
+
+| 现象 | 原因 |
+|---|---|
+| 401 缺少签名头 | 开了签名校验但没发 `X-Webhook-Signature` |
+| 401 签名验证失败 | HMAC 算的是原始 body 字节，不是重新序列化后的 JSON |
+| 429 | 触发限流，见第 6 节 |
+| 建了告警没建工单 | 归并进了已有活跃工单，查该告警的 `ticketId`；`ticketId` 为空时看响应里的 `suppressReason`：`MAINTENANCE` 维护窗口、`SILENCE` 静默、`SEVERITY_THRESHOLD` 低于最低建单严重度、`COUNT_THRESHOLD` 未达到计数阈值 |
+| 每次上报都新建一条告警 | 指纹不稳定，见第 3 节，多数是 `ruleName` 带了动态数值 |
+| 工单优先级全是 P3 | `severity` 的值不在第 4 节的表里，被兜底成 MEDIUM |
+| 标题全是 "Alert" | 没给 `title`，也没给 `name` |

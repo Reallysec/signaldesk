@@ -1,0 +1,217 @@
+---
+title: 故障排查
+description: 按症状查，不按功能模块查
+---
+
+出问题时手上只有一个症状，通常不知道它属于哪个模块，所以本页按症状组织。
+
+先跑这三条，多数问题在这里就能定位：
+
+```bash
+curl -s localhost:3000/api/health/ready
+docker compose ps
+docker compose logs --tail=100 app
+```
+
+`/api/health/ready` 会实际检查数据库和 Redis，任一不通返回 503。`/api/health` 只表示进程在运行，
+始终返回 200，且不检查 Redis。
+
+## 登录相关
+
+**密码正确却一直退回登录页。** 浏览器丢弃了登录 Cookie。`.env` 里的 `WEBSITE_DOMAIN` 是 `https://`
+地址，或者还是默认的 `localhost`，而你正在用 `http://` 访问。
+
+把 `API_DOMAIN`、`WEBSITE_DOMAIN`、`CORS_ORIGIN` 三项都改成地址栏里的地址（含协议和端口，
+不带结尾斜杠），然后 `docker compose up -d`。已经配了 HTTPS 的，改用 `https://` 地址访问即可。
+启动日志里搜 `WEBSITE_DOMAIN`，配置有疑问时应用会给出提示。
+
+**所有人突然被登出。** `JWT_SECRET` 发生变化。可能的原因是重新生成了 `.env`、
+或者恢复了一份不匹配的备份。
+把 `JWT_SECRET` 改回原值即可恢复，改不回来则需要全员重新登录，数据不受影响。
+
+**客户账号能看到不该看到的内容。** 角色配置错误，不是 `CUSTOMER_USER`。
+在用户管理中改回，角色修改后路由白名单与记录级隔离同时生效，
+详见[客户门户](/docs/usage/portal)。
+
+## 界面不刷新
+
+**列表和通知需要手动刷新才更新。** SSE 被反向代理缓冲。SSE 是一条不会结束的响应流，
+代理只要开启缓冲就会等待响应结束再统一下发，而这条流永远不会结束。
+
+Nginx 加 `proxy_buffering off`，Apache 用 `flushpackets=on`。企业内网的透明代理和
+安全网关是常见的隐性来源，绕过它直连应用端口，如果刷新正常则问题在中间那一层。
+详见[反向代理](/docs/install/reverse-proxy)。命令行验证，正常情况下会立刻开始持续输出心跳：
+
+```bash
+curl -N -H "Cookie: <会话 Cookie>" https://sd.example.com/api/sse/events
+```
+
+**每分钟断开一次，界面周期性抖动。** `proxy_read_timeout` 太短，默认 60 秒，
+SSE 长连接被代理掐断后重连。设为 `3600s` 或更长。
+
+## 通知发不出去
+
+**所有通知都没有，但界面一切正常。** Redis 不可用。通知投递、SLA 扫描、报表生成、
+邮件轮询全部运行在 BullMQ 上，Redis 不可用时界面上看不出来，应用日志里会有 `[Redis] 连接错误`。
+
+```bash
+curl -s localhost:3000/api/health/ready   # 看 redis 那一项
+docker compose logs redis --tail=50
+docker compose ps redis             # 应为 healthy，健康检查就是带口令的 PING
+```
+
+预防方式是接入 Prometheus，对 `signaldesk_queue_jobs{state="waiting"}` 持续增长设置告警，
+它比任何业务指标都更早暴露 worker 异常。
+
+**某个群机器人收不到，其他通道正常。** 钉钉或飞书开启了加签安全模式但通道配置里没填
+加签密钥，对端返回 `sign not match`。填入密钥后用通道配置页的投递测试验证，
+详见[通知配置](/docs/usage/notifications)。
+
+**自己的操作收不到自己的通知。** 属于设计行为，触发操作的人不会收到自己动作的回声。
+
+**SLA 违约通知重复推送。** 正常情况下同一组「事件、工单、通道」在队列窗口内只投递一次。
+出现重复时检查是否配置了多个订阅同一事件的通道，每个通道各发一次符合预期。
+
+## 告警接不进来
+
+**Webhook 计数一直是 0。** 请求没有到达，或者 `secret` 填错（返回 401，不计数）。检查网络、DNS、证书。自签名证书下
+Zabbix、Wazuh 这类客户端会直接拒绝发送，见 [HTTPS 配置](/docs/install/https)。
+从告警源所在主机验证连通性：
+
+```bash
+curl -v https://sd.example.com/api/health/ready
+```
+
+**上报返回错误。** 失败计数只统计签名错误，配置页会记下最后一次的原因。其余情况看上报方收到的状态码。
+
+| 返回 | 处理 |
+|---|---|
+| 401，提示 secret 无效 | `Authorization: Bearer` 后面的 `secret` 填错，或这条配置已停用 |
+| 401 缺少签名头 | 开启了签名校验但请求未带 `X-Webhook-Signature` |
+| 401 签名验证失败 | HMAC 要计算原始 body 字节，不是重新序列化后的 JSON |
+| 429 | 触发限流，默认每分钟 300 条，由 `WEBHOOK_RATE_LIMIT_PER_MIN` 调整 |
+
+**每次上报都新建一条告警。** 指纹不稳定，多数情况是 `ruleName` 中带了动态数值，
+例如「温度 38.2 超过 35」每次采样都不同。`ruleName` 应使用触发器名，不含当前测量值。
+详见[告警接入](/docs/usage/alert-ingestion)。
+
+**工单优先级全是 P3。** `severity` 的值不在映射表内，被兜底为 MEDIUM，且不返回错误。
+对照[告警接入](/docs/usage/alert-ingestion)第 4 节的表填写。注意 Zabbix 的严重度数字方向
+与 syslog 相反，透传会把「灾难」映射成 P4。
+
+## SLA 不对
+
+| 现象 | 原因 |
+|---|---|
+| 新工单没有截止时间 | 该优先级下没有启用的规则，也没有默认规则。不挂载优于套用条件不符的规则 |
+| 周五下午建的工单截止时间在下周一 | 工作日历生效。需要按自然时间计算时把规则改成 7x24 |
+| 修改优先级后截止时间变了 | 按新优先级重新匹配了规则，从建单时间重新计算 |
+| 修改规则后老工单不变 | 规则改动只影响之后新建的工单 |
+
+详见 [SLA 规则](/docs/usage/sla)。
+
+## 服务起不来
+
+**提示 `set REDIS_PASSWORD in .env`。** 对应的密钥为空。编排文件使用 `${VAR:?}` 语法，
+未配置时直接拒绝启动。用 `openssl rand -hex 32` 生成后填入。
+
+**`ECONNREFUSED :5432` 或 `:6379`。** 依赖服务未启动，或应用先于依赖启动。
+容器部署要确认 Compose 是 v2，v1 会静默忽略 `condition: service_healthy`。
+
+```bash
+docker compose ps
+docker compose exec postgres psql -U signaldesk -d signaldesk -c 'SELECT 1'
+docker compose logs --tail=50 redis
+```
+
+**日志出现 `CRITICAL: JWT_SECRET …` 后退出。** 没有设置，长度不足 32 位，或者用了公开的示例值。
+用 `openssl rand -hex 32` 生成后填入。
+
+**`P3009: migrate found failed migrations`。** 上一次迁移执行到一半失败，
+数据库处于半迁移状态。
+
+```bash
+docker compose logs app | grep -i migrat
+docker compose run --rm --no-deps --entrypoint /nodejs/bin/node app \
+  /app/node_modules/prisma/build/index.js migrate status
+```
+
+最稳妥的做法是先恢复备份再重试。确实清楚状况时，可以
+把上面命令末尾换成 `migrate resolve --rolled-back <迁移名>`（或 `--applied`）手工标记，
+但标记错误会导致表结构与迁移记录不一致，之后每次迁移都会失败。
+生产环境不要执行 `prisma migrate reset`，它会清空数据库。
+
+**容器反复重启，日志中没有记录。** 被 OOM Killer 终止。告警风暴期间内存峰值远高于平时，
+4 GB 以下的机器最容易撞上。
+
+```bash
+docker inspect $(docker compose ps -q app) --format '{{.State.OOMKilled}}'
+```
+
+## 性能
+
+**界面整体变慢。** 依次检查响应延迟、数据库连接数、Redis 内存。
+连接数接近上限或 Redis 内存吃满，都会表现为全局变慢而不是某个功能异常。
+
+```bash
+curl -w "耗时: %{time_total}s\n" -s -o /dev/null http://localhost:3000/api/health/ready
+docker compose exec -T postgres psql -U signaldesk signaldesk \
+  -c "SELECT count(*) FROM pg_stat_activity WHERE datname='signaldesk';"
+docker stats --no-stream
+```
+
+**磁盘满了但工单数量不多。** 占用的是告警的原始载荷。一条完整 SIEM 事件在几 KB 到
+几十 KB 之间，每天十万条即数 GB。告警不会自动清理，需要扩盘，并在采集侧先收敛告警。
+定位占用最大的表：
+
+```bash
+docker compose exec -T postgres psql -U signaldesk signaldesk -c \
+  "SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) FROM pg_catalog.pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 10;"
+```
+
+**队列积压。** `signaldesk_queue_jobs{state="waiting"}` 持续增长而 `active` 不变，
+说明 worker 异常。此时界面表现正常，只是 SLA 不再挂载、通知不再发出。
+重启应用容器可恢复，但需要查清原因，多数是 Redis 曾经断开过。
+
+## 企业版
+
+| 状态 | 含义 | 处理 |
+|---|---|---|
+| `COMMUNITY` | 未配置 token | 社区版，属正常状态 |
+| `ACTIVE` | 正常 | 无 |
+| `GRACE` | 心跳失败但在宽限期内 | 检查外网与许可证服务器可达性 |
+| `EXPIRED` | 已过期 | 续期。商业功能关闭，工单和数据不受影响 |
+| `REVOKED` | 已吊销 | 联系供应方 |
+| `INVALID` | 验签失败或指纹不匹配 | token 贴错，或更换过机器需重新激活 |
+
+商业功能返回 402 表示许可证不含该特征，或未配置许可证，社区版下属正常。
+重启后每次都重新激活，说明 `./data` 没有挂进容器，或归属不是 UID 65532 写不进去，
+会反复占用绑机名额。详见[版本与授权](/docs/editions)。
+
+## 接入监控
+
+`GET /api/metrics` 输出 Prometheus 格式，默认关闭。未设置 `METRICS_TOKEN` 时一律返回 404
+而非 403：指标中含工单量、告警量、租户数，自托管实例常直接暴露在公网，
+403 等于向扫描器确认此处存在一个端点。
+
+```yaml
+scrape_configs:
+  - job_name: signaldesk
+    scrape_interval: 30s
+    metrics_path: /api/metrics
+    authorization:
+      credentials: <METRICS_TOKEN>
+    static_configs:
+      - targets: ['signaldesk:3000']
+```
+
+建议优先接入告警的三个指标：
+
+| 指标 | 说明 |
+|---|---|
+| `signaldesk_queue_jobs{state="waiting"}` | 持续增长表示 worker 异常，业务面观察不到 |
+| `signaldesk_dependency_up{dependency}` | database 与 redis 的可达性 |
+| `signaldesk_up` | 抓取不到即实例不可达 |
+
+指标结果有 10 秒缓存，抓取间隔配得再短也不会压垮数据库。指标不带租户维度，
+因为标签值会进入时间序列名并被监控系统长期保留，按租户查看数据请使用产品内的报表。

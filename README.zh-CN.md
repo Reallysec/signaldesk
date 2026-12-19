@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/assets/signaldesk-mark.svg" width="96" height="96" alt="SignalDesk">
+  <img src="public/brand/signaldesk-mark.svg" width="96" height="96" alt="SignalDesk">
 </p>
 
 <h1 align="center">SignalDesk</h1>
@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/reallysec/signaldesk/releases"><img src="https://img.shields.io/github/v/release/reallysec/signaldesk?label=release&color=9A3412" alt="最新版本"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-EULA-9A3412" alt="许可：SignalDesk 最终用户许可协议"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-9A3412" alt="许可：AGPL-3.0"></a>
   <img src="https://img.shields.io/badge/PostgreSQL-16-D9480F?logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <img src="https://img.shields.io/badge/deploy-Docker-2496ED?logo=docker&logoColor=white" alt="Docker 部署">
   <a href="https://reallysec.com/docs/signaldesk"><img src="https://img.shields.io/badge/docs-reallysec.com-343741" alt="文档"></a>
@@ -57,7 +57,8 @@ curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/inst
 ```bash
 tar xzf SignalDesk-<版本>.tar.gz && cd SignalDesk-<版本>
 docker load -i SignalDesk-images-<版本>.tar
-cp .env.example .env        # DB_PASSWORD、REDIS_PASSWORD、JWT_SECRET（openssl rand -hex 32）、SEED_*
+cp .env.example .env        # DB_PASSWORD、REDIS_PASSWORD、JWT_SECRET（openssl rand -hex 32）、三个访问地址、SEED_*
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads   # 容器以 UID 65532 运行
 docker compose up -d
 ```
 
@@ -66,7 +67,12 @@ docker compose up -d
 <details>
 <summary><b>改用 GHCR 镜像</b></summary>
 
-同一个镜像也发布在 `ghcr.io/reallysec/signaldesk:<版本>`。从交付包或[下载仓库](https://github.com/reallysec/signaldesk)取 `docker-compose.yml` 和 `.env.example`，填好 `.env`，然后 `docker compose pull && docker compose up -d`。
+同一个镜像也发布在 `ghcr.io/reallysec/signaldesk:<版本>`。从本仓库取 [`docker-compose.release.yml`](docker-compose.release.yml)（另存为 `docker-compose.yml`；仓库根目录那份是开发环境用的）和 [`deploy/bundle/.env.example`](deploy/bundle/.env.example)（另存为 `.env` 并填好），然后执行：
+
+```bash
+mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads
+docker compose pull && docker compose up -d
+```
 
 </details>
 
@@ -74,12 +80,12 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 
 ## 功能
 
-以下能力全部包含在免费的社区版中：最多 5 个内部账号，工单数、告警数和服务门户客户账号都不设上限。
+以下能力全部包含在免费的社区版中，账号数、工单数和告警数都不设上限。
 
 - **工单全生命周期**：7 种状态的流转、批量操作、评论、时间线、工单关联、附件（本地磁盘或 S3 / MinIO）、模板、CSV 导出。
 - **告警接入**：Splunk、Elasticsearch、Wazuh 与通用 webhook，支持去重、实体关联与风暴抑制。
-- **SLA 与分派**：SLA 规则、违约检测与预警、工作日历，手动、轮询与最低负载分派。
-- **AI**：按需分析与 AI 起草的结案报告，可接 11 家内置厂商或任意 OpenAI 兼容端点，每次调用都有审计。
+- **SLA 与分派**：SLA 规则、违约检测与预警、工作日历，手动、轮询与最低负载分派，多级升级（L1 → L2 → L3），值班排班与多层呼叫。
+- **AI**：建单自动分诊、按需分析与 AI 起草的结案报告，可接 11 家内置厂商或任意 OpenAI 兼容端点，每次调用都有审计。
 - **协作**：通知推送到 Teams、飞书、钉钉、企业微信、Slack、邮件与 webhook，站内实时推送，知识库，处置剧本。
 - **权限与审计**：6 个内置角色、团队与用户组、TOTP 双因素认证、仪表盘、资产台账（CMDB）、API 密钥、审计日志。
 
@@ -90,9 +96,9 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
   </tr>
 </table>
 
-## 商业版
+## 企业版
 
-企业版加上自动化这一层：**多级升级**（L1 → L2 → L3，可指定处理组）、**技能匹配与客户归属分派**、支持 7 种触发器的**自动化规则引擎**、建单时**自动 AI 分诊**、**AI 护栏**、**定时报表**，审计日志不限保留期，以及 **SSO**（SAML、OIDC、OAuth2、LDAP）、**SCIM** 用户同步和面向 MSSP 的**多租户**。所有版本用同一个镜像：升级只需在 设置 › 许可证 导入许可证，无需重装，数据原地保留（也可设环境变量 `RSTLIC_LICENSE_TOKEN` 后重启）。
+企业版加上自动化与规模化这一层：**技能匹配与客户归属分派**、支持 7 种触发器的**自动化规则引擎**、**AI 调查**与需审批的 **AI 分级处置**、**AI 护栏设置与调用配额**、**存档与定时报表**，以及 **SSO**（SAML、OIDC、OAuth2、LDAP）、**SCIM** 用户同步、面向 MSSP 的**多租户**和**多实例高可用**。官方镜像两个版本通用：升级只需在 设置 › 许可证 导入许可证，无需重装，数据原地保留（也可设环境变量 `RSTLIC_LICENSE_TOKEN` 后重启）。
 
 <table>
   <tr>
@@ -107,20 +113,21 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 | | 社区版 | 企业版 |
 |---|:---:|:---:|
 | [功能](#功能)一节的全部内容 | ✅ | ✅ |
-| 内部账号（服务门户客户账号免费） | 5 | 不限 |
-| **多级升级**（L1 → L2 → L3），可指定处理组 | — | ✅ |
+| 内部账号（服务门户客户账号免费） | 不限 | 按许可证约定 |
 | **技能匹配与客户归属分派**，按负载打分 | — | ✅ |
 | **自动化规则引擎**（7 种触发器） | — | ✅ |
-| 建单时**自动 AI 分诊** | — | ✅ |
-| **AI 护栏**：输出上限、敏感词脱敏、按租户配额 | — | ✅ |
-| **定时报表**（CSV / JSON，邮件订阅），审计日志不限保留期 | — | ✅ |
+| AI 输出长度上限与敏感词打码（经 API 配置） | ✅ | ✅ |
+| **AI 护栏设置页**与**租户级每日 AI 配额** | — | ✅ |
+| **AI 调查**（只读查询 AWS / Splunk）与 **AI 分级处置**（人工审批、自动回滚） | — | ✅ |
+| **存档与定时报表**（CSV / JSON，邮件订阅） | — | ✅ |
 | 产品内更新通道 | ✅ | ✅ |
 | SSO：SAML、OIDC、OAuth2、LDAP 同步 | — | ✅ |
 | SCIM 用户同步 | — | ✅ |
 | 多租户 / MSSP：客户租户、租户切换、跨租户视图 | — | ✅ |
-| 支持 | 社区 | 优先支持 |
+| 多实例高可用：跨实例实时推送 | — | ✅ |
+| 支持 | 社区，可另购[专业支持](EDITIONS.zh-CN.md#专业支持) | 优先支持，以订单约定为准 |
 
-分派打分与规则求值以加密模块交付，解密钥匙由许可服务器按主机签发。详见 [EDITIONS.zh-CN.md](EDITIONS.zh-CN.md)。可申请 14 天试用，试用期内企业版全部功能可用：[console.reallysec.com](https://console.reallysec.com)。
+分派打分与规则求值以加密模块交付，解密钥匙由许可服务器按主机签发。可申请 14 天试用，试用期内企业版全部功能可用：[console.reallysec.com](https://console.reallysec.com)。
 
 </details>
 
@@ -148,15 +155,17 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 
 - **问题与缺陷**：提 [issue](https://github.com/reallysec/signaldesk/issues)。什么问题去哪里问，见 [SUPPORT](https://github.com/reallysec/signaldesk/blob/main/SUPPORT.md)。
 - **安全漏洞**：不要提公开 issue，请按[安全策略](https://github.com/reallysec/signaldesk/security/policy)报告。
-- **功能需求**：欢迎以 issue 提出。源码不公开，不接受 pull request。
+- **功能需求**：欢迎以 issue 提出。
+- **新版本与安全通知**：在本仓库点 Watch › Custom，勾选 Releases 和 Security alerts。
+- **Pull request**：欢迎，见 [CONTRIBUTING.md](CONTRIBUTING.md)。首次贡献需签署[《贡献者许可协议》](CLA.md)。
 
 ## 许可
 
-SignalDesk 是专有软件，不公开源码，使用受[《SignalDesk 最终用户许可协议》](LICENSE)约束：
+SignalDesk 采用开放核心（open core）模式：
 
-- **社区版**：免费，无需许可证，最多 5 个内部账号、1 个节点，可用于商业用途。
-- **企业版**：在线激活或使用离线许可证。试用与购买：[console.reallysec.com](https://console.reallysec.com)。
+- **社区版**：依据 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0-only）开源，免费，无需许可证，账号数不限，可用于商业用途。以单实例运行；多实例高可用是企业版功能。已开源的功能不会移到企业版，见[开源承诺](EDITIONS.zh-CN.md#开源承诺)。
+- **企业版**：在社区版之上提供 [EDITIONS.zh-CN.md](EDITIONS.zh-CN.md) 所列的商业功能，适用[《商业许可协议》](LICENSE-COMMERCIAL.md)；商业许可同时允许您在自己的内部业务运营中使用核心，不承担 AGPL 义务（除多租户许可证允许的托管服务外，不得以 SaaS 形式向第三方提供，不得再分发）。在线激活或使用离线许可证。试用与购买：[console.reallysec.com](https://console.reallysec.com)。
 
-「SignalDesk」「RST」「Reallysec」「斯普朗克」及产品标志是斯普朗克的商标。第三方组件见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+「SignalDesk」「RST」「Reallysec」「斯普朗克」及产品标志是斯普朗克的商标，不在上述任何许可的授权范围内，见 [TRADEMARKS.md](TRADEMARKS.md)。版权与第三方声明见 [NOTICE](NOTICE)、[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 © 安徽斯普朗克信息技术有限公司（Anhui Reallysec Information Technology Ltd.）

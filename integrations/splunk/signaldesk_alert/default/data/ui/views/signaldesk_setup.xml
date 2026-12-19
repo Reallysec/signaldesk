@@ -1,0 +1,17 @@
+<dashboard version="1.1" script="setup.js" hideEdit="true" hideExport="true">
+  <label>SignalDesk Setup</label>
+  <row>
+    <panel>
+      <html>
+        <div id="sd-setup">
+          <p>Create an API key in SignalDesk (Integrations &#8594; Webhooks or API keys, scope <code>alerts:ingest</code>) and paste it below.
+          The key is stored encrypted in Splunk (storage/passwords).</p>
+          <p><label>SignalDesk URL<br/><input id="sd-url" type="text" style="width:420px" placeholder="https://signaldesk.example.com"/></label></p>
+          <p><label>API key<br/><input id="sd-key" type="password" style="width:420px" placeholder="leave empty to keep the saved key"/></label></p>
+          <p><label><input id="sd-tls" type="checkbox" checked="checked"/> Verify TLS certificate</label></p>
+          <p><button id="sd-save" class="btn btn-primary">Save</button> <span id="sd-msg"></span></p>
+        </div>
+      </html>
+    </panel>
+  </row>
+</dashboard>

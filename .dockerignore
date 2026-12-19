@@ -1,0 +1,47 @@
+# Dependencies / build artifacts — regenerated in the builder stage
+node_modules
+dist
+dist-server
+coverage
+.vitest
+
+# VCS & editor state
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Secrets — must NEVER enter the image. SOPS-encrypted files (.sops.yaml)
+# are safe in theory, but we still keep them out of the build context to
+# avoid accidental exposure; they should live outside the image.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.age
+secrets/
+.sops/
+*.sops.yaml
+!.sops.yaml
+
+# Docs / meta — not needed in runtime image
+*.md
+!LICENSE*
+
+# Local test & tooling output
+backups/
+logs/
+tmp/
+*.log
+
+# Pencil design files & other local-only assets
+*.pen
+
+# RST 授权:premium 明文绝不进构建上下文/镜像(只 ship 密封 blob dist-premium)
+server/premium
+
+# E2E 测试环境（deploy/e2e）：只在宿主跑，.local/ 里有许可证副本与测试凭据，绝不进镜像
+deploy/e2e/

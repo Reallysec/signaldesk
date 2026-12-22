@@ -20,7 +20,7 @@ import { HTTPException } from 'hono/http-exception'
  * 对**实际要连的地址**再判一次 —— 前两层查完到建连接之间域名改解析（rebinding）也挡得住。
  * 字面 IP 不查 DNS，由前两层判。
  *
- * SMTP 主机单独一条 smtpHostError：内网中继在客户机房是常态，默认只挡环回与链路本地
+ * SMTP / IMAP 主机单独一条 mailHostError：内网中继在客户机房是常态，默认只挡环回与链路本地
  * （云元数据），OUTBOUND_ALLOW_PRIVATE_SMTP=1 连这两类也放。
  */
 
@@ -149,6 +149,8 @@ function guardedLookup(blocked: (addr: string) => boolean): LookupFunction {
 export const publicLookup = guardedLookup(isPrivateAddress)
 /** 允许内网，环回与链路本地照挡（开了内网访问的连接器、SMTP） */
 export const serviceLookup = guardedLookup(loopbackOrLinkLocal)
+/** SMTP / IMAP 建连接用，与 mailHostError 同一口径 */
+export const mailLookup: { lookup?: LookupFunction } = ALLOW_PRIVATE_SMTP ? {} : { lookup: serviceLookup }
 
 /** 响应体上限：对端是管理员配的地址，别让它用一个无穷响应撑爆内存 */
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024
@@ -172,7 +174,8 @@ export function outboundPost(
       target,
       {
         method: 'POST',
-        headers: { ...init.headers, 'Content-Length': String(Buffer.byteLength(init.body)) },
+        // fetch 会自动带这两个，http.request 不带；有的网关见不到 User-Agent 直接 403
+        headers: { 'User-Agent': 'SignalDesk', Accept: '*/*', ...init.headers, 'Content-Length': String(Buffer.byteLength(init.body)) },
         signal: init.signal,
         lookup: publicLookup,
         // 不进全局连接池：池里同名主机的连接可能是按更宽的规则建的
@@ -271,7 +274,7 @@ export function smtpGetSocket(
   const socket = connect({
     host: options.host ?? '',
     port: Number(options.port),
-    ...(ALLOW_PRIVATE_SMTP ? {} : { lookup: serviceLookup }),
+    ...mailLookup,
   })
   const timeoutMs = options.connectionTimeout ?? 10_000
   const timer = setTimeout(() => socket.destroy(new Error('Connection timeout')), timeoutMs)
@@ -288,25 +291,25 @@ export function smtpGetSocket(
 }
 
 /**
- * SMTP 主机：只挡环回与链路本地（云元数据 169.254.169.254 就在这一段），
+ * SMTP / IMAP 主机：只挡环回与链路本地（云元数据 169.254.169.254 就在这一段），
  * 10/8、172.16/12、192.168/16 的内网中继放行。解析后再判，同 resolvedHostError。
  */
-export async function smtpHostError(host: string): Promise<string | null> {
+export async function mailHostError(host: string, kind: 'SMTP' | 'IMAP' = 'SMTP'): Promise<string | null> {
   if (ALLOW_INSECURE || ALLOW_PRIVATE_SMTP) return null
   const h = host.trim()
-  if (!h) return 'SMTP 主机不能为空'
-  if (isIpLiteral(h)) return loopbackOrLinkLocal(h) ? 'SMTP 主机不能是环回或链路本地地址' : null
-  if (h.toLowerCase() === 'localhost') return 'SMTP 主机不能是环回或链路本地地址'
+  if (!h) return `${kind} 主机不能为空`
+  if (isIpLiteral(h)) return loopbackOrLinkLocal(h) ? `${kind} 主机不能是环回或链路本地地址` : null
+  if (h.toLowerCase() === 'localhost') return `${kind} 主机不能是环回或链路本地地址`
   let addrs: Array<{ address: string }>
   try {
     addrs = await lookup(h, { all: true })
   } catch {
-    return 'SMTP 主机名无法解析'
+    return `${kind} 主机名无法解析`
   }
-  return addrs.some((a) => loopbackOrLinkLocal(a.address)) ? 'SMTP 主机解析到环回或链路本地地址' : null
+  return addrs.some((a) => loopbackOrLinkLocal(a.address)) ? `${kind} 主机解析到环回或链路本地地址` : null
 }
 
-export async function assertSmtpHost(host: string, field = 'config.host'): Promise<void> {
-  const err = await smtpHostError(host)
+export async function assertMailHost(host: string, kind: 'SMTP' | 'IMAP', field: string): Promise<void> {
+  const err = await mailHostError(host, kind)
   if (err) throw new HTTPException(400, { message: `${field}: ${err}` })
 }

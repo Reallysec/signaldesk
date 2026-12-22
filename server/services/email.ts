@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import nodemailer, { type Transporter } from 'nodemailer'
 
 import { decryptSecret } from '../lib/secret-box'
-import { smtpGetSocket, smtpHostError } from '../lib/outbound-url'
+import { smtpGetSocket, mailHostError } from '../lib/outbound-url'
 import { serverLang, serverTimezone } from '../lib/locale'
 import { DATE_LOCALE } from './ai-prompts'
 import { EMAIL_TEXT, PRIORITY_LABELS, SLA_NODE_LABELS, STATUS_LABELS } from './email-text'
@@ -89,7 +89,7 @@ export async function sendEmail(
   payload: EmailPayload
 ): Promise<{ messageId: string }> {
   // 发送前按解析结果拦环回 / 链路本地（写入时的校验见 routes/configs.ts）
-  const hostErr = await smtpHostError(config.host)
+  const hostErr = await mailHostError(config.host)
   if (hostErr) throw new Error(`SMTP 主机不允许：${hostErr}`)
   const transporter = getTransporter(channelId, config)
 
@@ -113,7 +113,7 @@ export async function sendEmail(
 // ========== 验证 SMTP 连接 ==========
 
 export async function verifySmtpConnection(config: SmtpConfig): Promise<boolean> {
-  const hostErr = await smtpHostError(config.host)
+  const hostErr = await mailHostError(config.host)
   if (hostErr) throw new Error(`SMTP 主机不允许：${hostErr}`)
   const transporter = nodemailer.createTransport({
     host: config.host,

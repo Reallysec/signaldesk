@@ -16,6 +16,7 @@ import {
 } from '../lib/auth'
 import type { Context } from 'hono'
 import { base32Encode, verifyTotpCode, consumeTotpCode } from '../lib/totp'
+import { currentSession } from '../lib/session-revocation'
 import { passwordSchema } from '../lib/password-policy'
 import { auth, type AuthUser } from '../middleware/auth'
 import { rateLimiter } from '../middleware/rate-limit'
@@ -76,7 +77,8 @@ const sensitiveLimiter = rateLimiter({
   message: '操作过于频繁，请稍后再试',
 })
 
-// 单独计数：绑定流程本身就要打两三次 setup，跟 enable 共用一份会误伤正常用户
+// 不带密码的 setup 单独计数：绑定流程本身就要打两三次，跟 enable 共用一份会误伤正常用户。
+// 带密码的等于猜密码，与改密码共用 sensitiveLimiter
 const setupLimiter = rateLimiter({
   name: 'account-2fa-setup',
   windowMs: 60_000,
@@ -86,7 +88,10 @@ const setupLimiter = rateLimiter({
 })
 
 accountRoutes.use('/change-password', sensitiveLimiter)
-accountRoutes.use('/2fa/setup', setupLimiter)
+accountRoutes.use('/2fa/setup', async (c, next) => {
+  const body = await c.req.json().catch(() => null)
+  return (body?.currentPassword ? sensitiveLimiter : setupLimiter)(c, next)
+})
 accountRoutes.use('/2fa/enable', sensitiveLimiter)
 accountRoutes.use('/2fa/verify', sensitiveLimiter)
 accountRoutes.use('/2fa/disable', sensitiveLimiter)
@@ -130,9 +135,11 @@ accountRoutes.post('/change-password', async (c) => {
  * POST /api/account/2fa/setup — 生成 TOTP 密钥 + QR URI + 备份码
  *
  * 要先核对当前密码：只凭一个会话就能绑定的话，拿到会话的人可以绑上自己的验证器，把本人锁在外面。
- * 没带密码时返回 passwordRequired，由界面去问。两种情况不问：刚用密码登录、被租户要求绑定的半会话；
- * 来自企业身份源的账号（本地没有他知道的密码）。
+ * 没带密码时返回 passwordRequired，由界面去问。刚用密码登录、被租户要求绑定的半会话不问。
+ * 接了企业身份源的账号（含 LDAP）本地不一定有他知道的密码，改为要求刚刚登录过。
  */
+const RECENT_LOGIN_SEC = 10 * 60
+
 accountRoutes.post('/2fa/setup', async (c) => {
   const user = c.get('user') as AuthUser
   const { currentPassword } = z
@@ -146,7 +153,12 @@ accountRoutes.post('/2fa/setup', async (c) => {
   if (existing?.totpEnabled) {
     throw new HTTPException(400, { message: '2FA 已启用，请先禁用后再重新设置' })
   }
-  if (existing && !existing.ssoProvider && !c.get('mfaSetupSession')) {
+  if (existing?.ssoProvider && !c.get('mfaSetupSession')) {
+    const session = await currentSession(c.req.header('cookie'), user.userId)
+    if (!session?.authTime || Date.now() / 1000 - session.authTime > RECENT_LOGIN_SEC) {
+      throw new HTTPException(403, { message: '请退出后重新登录，并在 10 分钟内设置双因素认证' })
+    }
+  } else if (existing && !c.get('mfaSetupSession')) {
     if (!currentPassword) return c.json({ success: true, data: { passwordRequired: true } })
     if (!(await verifyPassword(currentPassword, existing.password))) {
       throw new HTTPException(400, { message: '当前密码错误' })

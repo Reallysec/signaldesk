@@ -149,7 +149,7 @@ describe('后端错误文案', () => {
     ).map(({ re }) => re.source)
     // lib/outbound-url.ts 抛的是 `${field}: ${err}`，err 来自函数返回值，扫描器看不到，
     // 这几条按 err 的中文原文放行
-    const FROM_OUTBOUND = unusedPatterns.filter((src) => src.includes('出站') || src.includes('SMTP 主机') || src.includes('地址格式不合法'))
+    const FROM_OUTBOUND = unusedPatterns.filter((src) => src.includes('出站') || src.includes('(SMTP|IMAP) 主机') || src.includes('地址格式不合法'))
     expect(unusedPatterns.filter((p) => !FROM_OUTBOUND.includes(p))).toEqual([])
   })
 })

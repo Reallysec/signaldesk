@@ -62,6 +62,8 @@ export interface JwtPayload {
   /** 只有 refresh token 带：type 固定为 refresh；sid 是会话编号，轮转时不变，退出登录按它作废 */
   type?: 'refresh'
   sid?: string
+  /** 只有 refresh token 带：这次登录发生的时间（秒），轮转时不变。没有这一项（升级前签发）按不是刚登录算 */
+  authTime?: number
 }
 
 const PREAUTH_TOKEN_EXPIRATION = '10m'
@@ -86,10 +88,13 @@ export async function signPreAuthJwt(payload: JwtPayload, opts?: { setup?: boole
     .sign(JWT_SECRET)
 }
 
-/** @param sid 续期 / 切换租户时传原会话编号，新登录不传（生成新的） */
-export async function signRefreshToken(payload: JwtPayload, sid: string = randomUUID()): Promise<string> {
+/** @param session 续期 / 切换租户时传原会话的编号与登录时间，新登录不传（生成新的） */
+export async function signRefreshToken(
+  payload: JwtPayload,
+  session: { sid: string; authTime?: number } = { sid: randomUUID(), authTime: Math.floor(Date.now() / 1000) }
+): Promise<string> {
   // tenantId 带的是当前作用域：/refresh 重签时要保住切换后的租户，不能悄悄切回原租户
-  return new SignJWT({ sub: payload.sub, tenantId: payload.tenantId, homeTenantId: payload.homeTenantId ?? payload.tenantId, tokenVersion: payload.tokenVersion ?? 0, type: 'refresh', sid })
+  return new SignJWT({ sub: payload.sub, tenantId: payload.tenantId, homeTenantId: payload.homeTenantId ?? payload.tenantId, tokenVersion: payload.tokenVersion ?? 0, type: 'refresh', sid: session.sid, authTime: session.authTime })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(REFRESH_TOKEN_EXPIRATION)

@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { partialWithoutDefaults } from '../lib/zod-update'
+import { assertMailHost } from '../lib/outbound-url'
 import { prisma } from '../lib/prisma'
 import { decryptSecret, encryptSecret } from '../lib/secret-box'
 import { auth, requireRoles, type AuthUser } from '../middleware/auth'
@@ -86,6 +87,7 @@ inboundMailboxRoutes.post('/', async (c) => {
   const tenantId = c.get('tenantId') as string
   const user = c.get('user') as AuthUser
   const body = mailboxSchema.parse(await c.req.json())
+  await assertMailHost(body.host, 'IMAP', 'host')
   if (body.templateId) await assertTemplate(body.templateId, tenantId)
   assertReplyAddress(body)
 
@@ -111,6 +113,7 @@ inboundMailboxRoutes.patch('/:id', async (c) => {
 
   const existing = await prisma.inboundMailbox.findFirst({ where: { id, tenantId } })
   if (!existing) throw new HTTPException(404, { message: '收件邮箱不存在' })
+  if (body.host !== undefined) await assertMailHost(body.host, 'IMAP', 'host')
   if (body.templateId) await assertTemplate(body.templateId, tenantId)
   // 按保存后的样子校验：只改用户名 / 只清空 Reply-To 也可能让回信失去回信地址
   assertReplyAddress({
@@ -170,6 +173,7 @@ inboundMailboxRoutes.post('/:id/test', async (c) => {
 
   const box = await prisma.inboundMailbox.findFirst({ where: { id, tenantId } })
   if (!box) throw new HTTPException(404, { message: '收件邮箱不存在' })
+  await assertMailHost(box.host, 'IMAP', 'host')
 
   try {
     const result = await testMailboxConnection(
@@ -199,6 +203,7 @@ inboundMailboxRoutes.post('/:id/poll', async (c) => {
 
   const box = await prisma.inboundMailbox.findFirst({ where: { id, tenantId } })
   if (!box) throw new HTTPException(404, { message: '收件邮箱不存在' })
+  await assertMailHost(box.host, 'IMAP', 'host')
   if (!box.enabled) throw new HTTPException(400, { message: '收件邮箱已停用' })
 
   const stats = await pollMailbox(id, tenantId)

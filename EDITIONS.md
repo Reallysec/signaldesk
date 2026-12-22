@@ -15,9 +15,9 @@ run. Upgrading means importing a license, not migrating data or swapping images.
 | Active staff users | Unlimited | As set out in your license |
 | Tickets & alerts | Unlimited | Unlimited |
 | License | [AGPL-3.0](./LICENSE) | [Commercial](./LICENSE-COMMERCIAL.md) |
-| Support | Community, with optional [Professional Support](#professional-support) | Priority, as agreed in your order |
+| Support | Community, with optional [Technical Support](#technical-support) | Priority, as agreed in your order |
 
-**Jump to:** [Open-source commitment](#open-source-commitment) · [Professional Support](#professional-support) · [FAQ](#faq)
+**Jump to:** [Open-source commitment](#open-source-commitment) · [Technical Support](#technical-support) · [FAQ](#faq)
 
 Legend: ● included · ○ not included · ◐ on the roadmap (not yet shipped)
 
@@ -138,7 +138,7 @@ and remove it from both editions at the same time, except in a security emergenc
 This is a statement of product policy. It does not amend either license and is
 not a warranty.
 
-## Professional Support
+## Technical Support
 
 For teams that run Community Edition and want someone to call. **It is a service
 only: it adds no features and needs no license.**

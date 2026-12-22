@@ -143,5 +143,5 @@ docker compose logs --since 2m app | grep -i "migrat\|error"
 | 许可证「绑定到别的主机」 | `data/license` 丢了，或换了宿主 / 迁了容器 | 找回目录；找不回就重签 / 重新激活 |
 | 通知邮件不发 | SMTP 渠道口令是 secret-box 密文，换了 `JWT_SECRET`/密钥后解不开 | 在 接入 → 邮件通知 重填口令 |
 | 邮件建单卡在同一封 | 老版本的缺陷，新版本已修复 | 升级 |
-| 邮件渠道保存 / 测试报「SMTP 主机不能是环回或链路本地地址」 | SMTP 主机是环回或链路本地地址（如宿主机 127.0.0.1 上的本地 MTA），默认拦截；10/8、172.16/12、192.168/16 的内网中继本来就放行 | `.env` 设 `OUTBOUND_ALLOW_PRIVATE_SMTP=1` 后执行 `docker compose up -d app`（`restart` 不会重读 `.env`） |
+| 邮件渠道或收件邮箱保存 / 测试报「SMTP 主机不能是环回或链路本地地址」「IMAP 主机不能是环回或链路本地地址」 | 主机是环回或链路本地地址（如宿主机 127.0.0.1 上的本地邮件服务），默认拦截；10/8、172.16/12、192.168/16 的内网邮件服务器本来就放行 | `.env` 设 `OUTBOUND_ALLOW_PRIVATE_SMTP=1` 后执行 `docker compose up -d app`（`restart` 不会重读 `.env`） |
 | `prisma migrate deploy` 报 P3009 | 上次迁移中途失败留了半条记录 | 先备份，再执行 `docker compose run --rm --no-deps --entrypoint /nodejs/bin/node app /app/node_modules/prisma/build/index.js migrate resolve --rolled-back <name>`，然后 `docker compose up -d app` |

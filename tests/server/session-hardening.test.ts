@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-/** 退出登录作废 refresh token；绑定 2FA 先核对当前密码。 */
+/** 退出登录作废 refresh token；绑定 2FA 先核对当前密码或要求刚登录过。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 process.env.JWT_SECRET ||= 'test-jwt-secret-at-least-32-chars-long-xxxx'
@@ -88,8 +88,9 @@ describe('退出登录', () => {
 })
 
 describe('绑定 2FA 先核对当前密码', () => {
-  const setup = async (body: unknown, token?: string) => {
-    const res = await post('/api/account/2fa/setup', `session=${token ?? (await signJwt(payload))}`, body)
+  const setup = async (body: unknown, token?: string, refresh?: string) => {
+    const cookie = `session=${token ?? (await signJwt(payload))}${refresh ? `; refresh_token=${refresh}` : ''}`
+    const res = await post('/api/account/2fa/setup', cookie, body)
     return { status: res.status, body: await res.json() }
   }
 
@@ -105,9 +106,33 @@ describe('绑定 2FA 先核对当前密码', () => {
     expect((await setup({ currentPassword: 'Right#Passw0rd' })).body.data.secret).toBeTruthy()
   })
 
-  it('刚用密码登录、被要求绑定的半会话，以及企业身份源账号：不再问', async () => {
+  it('刚用密码登录、被要求绑定的半会话：不再问', async () => {
     expect((await setup({}, await signPreAuthJwt(payload, { setup: true }))).body.data.secret).toBeTruthy()
+  })
+
+  it('接了企业身份源的账号（含 LDAP）：10 分钟内登录过才给密钥', async () => {
+    h.user!.ssoProvider = 'LDAP'
+    const now = Math.floor(Date.now() / 1000)
+    expect((await setup({})).status).toBe(403) // 只偷到 access token
+    expect((await setup({}, undefined, await signRefreshToken(payload, { sid: 's1', authTime: now - 3600 }))).status).toBe(403)
+    expect((await setup({}, undefined, await signRefreshToken(payload, { sid: 's2' }))).status).toBe(403) // 升级前签发
+    expect((await setup({}, undefined, await signRefreshToken({ ...payload, sub: 'u2' }))).status).toBe(403) // 别人的
+    expect(h.updates).toBe(0)
+    expect((await setup({}, undefined, await signRefreshToken(payload))).body.data.secret).toBeTruthy()
+  })
+
+  it('续期不会把旧登录变成刚登录', async () => {
     h.user!.ssoProvider = 'OIDC'
-    expect((await setup({})).body.data.secret).toBeTruthy()
+    const old = await signRefreshToken(payload, { sid: 's3', authTime: Math.floor(Date.now() / 1000) - 3600 })
+    const rotated = refreshOf(await post('/api/auth/refresh', `refresh_token=${old}`)).split('=')[1]
+    expect((await setup({}, undefined, rotated)).status).toBe(403)
+  })
+
+  it('带密码的 setup 与改密码共用每分钟 5 次', async () => {
+    h.user = { ...h.user!, id: 'u-limit' }
+    const token = await signJwt({ ...payload, sub: 'u-limit' })
+    const codes: number[] = []
+    for (let i = 0; i < 6; i++) codes.push((await setup({ currentPassword: 'wrong' }, token)).status)
+    expect(codes).toEqual([400, 400, 400, 400, 400, 429])
   })
 })

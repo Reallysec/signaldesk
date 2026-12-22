@@ -121,6 +121,8 @@ vi.mock('mailparser', () => ({
     }
   },
 }))
+// mailHostError 会对主机名做 DNS 解析；这里不连网
+vi.mock('../../server/lib/outbound-url', () => ({ mailHostError: async () => null, mailLookup: {} }))
 vi.mock('../../server/lib/secret-box', () => ({ decryptSecret: (v: string) => v }))
 
 // —— Prisma 记录仪 ——
@@ -729,11 +731,18 @@ describe('正文提取', () => {
     htmlToText('<'.repeat(2_000_000))
     htmlToText('<script '.repeat(250_000))
     htmlToText('<br '.repeat(500_000))
+    htmlToText('<style>' + '</style '.repeat(250_000))
     authResultsOf('mx.example.com;' + ' '.repeat(300_000) + 'x')
     expect(Date.now() - started).toBeLessThan(2000)
     expect(htmlToText('<p>正文</p><script>没闭合')).toBe('正文')
     // 正文排在很大的内嵌图片后面也要留得住
     expect(htmlToText(`<img src="data:image/png;base64,${'A'.repeat(1_000_000)}"><p>正文</p>`)).toBe('正文')
+  })
+
+  it('结束标签带空白也认，后面的正文留得住；script 开头的其他标签名不误伤', () => {
+    expect(htmlToText('<style>p{}</style >Server is down')).toBe('Server is down')
+    expect(htmlToText('<style>p{}</style\n>Server is down')).toBe('Server is down')
+    expect(htmlToText('<scripted>still broken</scripted>')).toBe('still broken')
   })
 
   it('常见实体还原', () => {

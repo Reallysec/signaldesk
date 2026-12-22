@@ -153,7 +153,7 @@ export function changePassword(currentPassword: string, newPassword: string) {
   })
 }
 
-/** 不带密码先问一次：本地账号会得到 passwordRequired，强制绑定的半会话与企业身份源账号直接拿到密钥 */
+/** 不带密码先问一次：本地账号会得到 passwordRequired，强制绑定的半会话与刚登录的企业身份源账号直接拿到密钥 */
 export function setupTwoFactor(currentPassword?: string) {
   return mutate<TwoFactorSetup | { passwordRequired: true }>("/api/account/2fa/setup", "POST", {
     currentPassword,

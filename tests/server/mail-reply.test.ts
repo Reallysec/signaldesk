@@ -34,8 +34,8 @@ vi.mock('nodemailer', async (importOriginal) => {
   }
   return { ...real, default: { ...real.default, createTransport } }
 })
-// smtpHostError 会对主机名做 DNS 解析；这里不连网
-vi.mock('../../server/lib/outbound-url', () => ({ smtpHostError: async () => null, smtpGetSocket: () => {} }))
+// mailHostError 会对主机名做 DNS 解析；这里不连网
+vi.mock('../../server/lib/outbound-url', () => ({ mailHostError: async () => null, smtpGetSocket: () => {} }))
 
 const {
   stripHeaderBreaks,

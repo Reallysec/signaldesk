@@ -20,7 +20,7 @@ import {
 } from '../services/email'
 import { dispatchWebhook, isWebhookChannelType } from '../services/webhook-notify'
 import { assertFeature } from '../middleware/feature'
-import { assertOutboundUrl, assertSmtpHost, outboundPost } from '../lib/outbound-url'
+import { assertMailHost, assertOutboundUrl, outboundPost } from '../lib/outbound-url'
 import { decryptSecret, encryptSecret, isEncrypted } from '../lib/secret-box'
 import { TG_TOKEN_RE, TOPIC_ISSUE, telegramConfigSchema, telegramWebhookUrl } from '../services/soc/telegram/config'
 import { resolveAiEndpoint } from '../services/ai'
@@ -392,7 +392,7 @@ configRoutes.post('/channels', async (c) => {
   const body = channelCreateSchema.parse(await c.req.json())
   const telegram = body.type === 'TELEGRAM' ? normalizeTelegramChannel(body.config) : null
   if (body.webhookUrl && !telegram) await assertOutboundUrl(body.webhookUrl, 'webhookUrl')
-  if (body.type === 'EMAIL' && typeof body.config.host === 'string') await assertSmtpHost(body.config.host)
+  if (body.type === 'EMAIL' && typeof body.config.host === 'string') await assertMailHost(body.config.host, 'SMTP', 'config.host')
 
   const item = await prisma.notificationChannel.create({
     data: {
@@ -429,7 +429,7 @@ configRoutes.patch('/channels/:id', async (c) => {
   // TELEGRAM 的 webhookUrl 只由 chatId 生成，客户端传的丢掉（也就不必过出站地址校验）
   if (isTelegram) delete body.webhookUrl
   if (body.webhookUrl) await assertOutboundUrl(body.webhookUrl, 'webhookUrl')
-  if (typeof body.config?.host === 'string') await assertSmtpHost(body.config.host)
+  if (typeof body.config?.host === 'string') await assertMailHost(body.config.host, 'SMTP', 'config.host')
 
   // 客户端表单回传的是掩码值时保留库里原密码，否则一次「只改端口」的保存
   // 会把 SMTP 密码覆盖成 `abcd****wxyz`。

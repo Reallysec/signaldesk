@@ -510,7 +510,7 @@ authRoutes.post('/refresh', async (c) => {
   }
   const [newToken, newRefresh] = await Promise.all([
     signJwt(jwtPayload),
-    signRefreshToken(jwtPayload, sessionIdOf(refreshToken, payload.sid)),
+    signRefreshToken(jwtPayload, { sid: sessionIdOf(refreshToken, payload.sid), authTime: payload.authTime }),
   ])
 
   c.header('Set-Cookie', sessionCookieString(newToken))

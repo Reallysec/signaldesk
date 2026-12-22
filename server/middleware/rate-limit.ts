@@ -68,10 +68,12 @@ export function getClientIp(c: Context): string {
 /**
  * 有效会话按会话计数，其余按 IP。
  * why 要验签：只看有没有 Cookie 的话，每个请求换一个假 session 值就各拿一份新配额，限流等于没有。
+ * why 还要看内容：SSO 跳转状态也用同一把密钥签，没登录就能领到，不能当会话用。
  */
 export async function sessionOrIpKey(c: Context): Promise<string> {
   const session = getSessionToken(c.req.header('cookie'))
-  if (session && (await verifyJwt(session))) {
+  const payload = session ? await verifyJwt(session) : null
+  if (session && payload?.sub && !payload.type && !payload.mfaPending) {
     return `sess:${createHash('sha256').update(session).digest('hex').slice(0, 32)}`
   }
   return getClientIp(c)

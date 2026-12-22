@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
+process.env.JWT_SECRET ||= 'test-jwt-secret-at-least-32-chars-long-xxxx'
+
 // Mock the redis module so we always use in-memory fallback
 vi.mock('../../server/lib/redis', () => ({
   getRedisConnection: () => {
@@ -10,7 +12,8 @@ vi.mock('../../server/lib/redis', () => ({
 }))
 
 // Import after mocking
-import { signJwt, sessionCookieString } from '../../server/lib/auth'
+import { SignJWT } from 'jose'
+import { signJwt, signPreAuthJwt, signRefreshToken, sessionCookieString } from '../../server/lib/auth'
 import {
   sessionOrIpKey,
   rateLimiter,
@@ -32,6 +35,15 @@ describe('sessionOrIpKey', () => {
   it('有效会话按会话计数', async () => {
     const token = await signJwt({ sub: 'u', tenantId: 't', email: 'a@b.c', name: 'A', role: 'L1_ANALYST', permissions: [] })
     expect(await sessionOrIpKey(ctx(sessionCookieString(token).split(';')[0]))).toMatch(/^sess:/)
+  })
+
+  it('同一把密钥签的其他 token（SSO 跳转状态、refresh、半会话）不算会话，按 IP 计数', async () => {
+    const user = { sub: 'u', tenantId: 't', email: 'a@b.c', name: 'A', role: 'L1_ANALYST', permissions: [] }
+    const ssoState = await new SignJWT({ state: 'x' }).setProtectedHeader({ alg: 'HS256' })
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET))
+    for (const t of [ssoState, await signRefreshToken(user), await signPreAuthJwt(user)]) {
+      expect(await sessionOrIpKey(ctx(`session=${t}`))).toBe('203.0.113.9')
+    }
   })
 })
 

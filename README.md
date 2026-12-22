@@ -125,7 +125,7 @@ Enterprise adds the layer for automation and scale: **skill-matched and customer
 | SCIM user provisioning | — | ✅ |
 | Multi-tenant / MSSP: customer tenants, tenant switching, cross-tenant views | — | ✅ |
 | High availability: live updates across instances | — | ✅ |
-| Support | community, optional [Professional Support](EDITIONS.md#professional-support) | priority, as agreed in your order |
+| Support | community, optional [Technical Support](EDITIONS.md#technical-support) | priority, as agreed in your order |
 
 Assignment scoring and rule evaluation ship as encrypted modules; decryption keys are issued per host by the licence server. A 14-day trial unlocks every Enterprise feature: [console.reallysec.com](https://console.reallysec.com).
 

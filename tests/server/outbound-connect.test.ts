@@ -20,14 +20,17 @@ vi.mock('node:dns', async (importOriginal) => {
   }
 })
 
-const { outboundPost, publicLookup, serviceLookup, smtpGetSocket } = await import('../../server/lib/outbound-url')
+const { mailLookup, outboundPost, publicLookup, serviceLookup, smtpGetSocket } = await import('../../server/lib/outbound-url')
+const { testMailboxConnection } = await import('../../server/services/inbound-mail')
 
 let server: Server
 let port = 0
 let hits = 0
+let headers: Record<string, unknown> = {}
 beforeAll(async () => {
   server = createServer((req, res) => {
     hits++
+    headers = req.headers
     if (req.url === '/redirect') return res.writeHead(302, { Location: '/' }).end()
     if (req.url === '/slow') return
     res.end('{"ok":true}')
@@ -69,6 +72,15 @@ describe('建连接时校验实际地址', () => {
     dns.address = '127.0.0.1'
   })
 
+  it('IMAP 连接：环回 IP 与解析到环回的主机名都连不上，错误里看不出端口开没开', async () => {
+    const creds = { port, secure: false, username: 'u', password: 'p' }
+    await expect(testMailboxConnection({ ...creds, host: '127.0.0.1' }, 'INBOX')).rejects.toThrow('环回')
+    await expect(testMailboxConnection({ ...creds, host: 'mail.example.com' }, 'INBOX')).rejects.toThrow()
+    const { ImapFlow } = await import('imapflow')
+    const client = new ImapFlow({ host: 'mail.example.com', port, secure: false, logger: false, tls: { ...mailLookup } as never })
+    await expect(client.connect()).rejects.toThrow('不允许的地址')
+  })
+
   it('SMTP 主机此刻解析到环回：不建连接', async () => {
     const err = await new Promise((r) => smtpGetSocket({ host: 'smtp.example.com', port }, (e) => r(e)))
     expect(err).toBeInstanceOf(Error)
@@ -81,6 +93,11 @@ describe('outboundPost 与 fetch 同形', () => {
     const res = await outboundPost(`http://127.0.0.1:${port}/`, init())
     expect(res.ok).toBe(true)
     expect(await res.json()).toEqual({ ok: true })
+  })
+
+  it('像 fetch 一样带上 User-Agent 和 Accept，调用方传的头仍生效', async () => {
+    await outboundPost(`http://127.0.0.1:${port}/`, init())
+    expect(headers).toMatchObject({ 'user-agent': 'SignalDesk', accept: '*/*', 'content-type': 'application/json' })
   })
 
   it('不跟随重定向，3xx 原样返回', async () => {

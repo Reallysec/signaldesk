@@ -12,6 +12,7 @@ import { decryptSecret } from '../lib/secret-box'
 import { generateTicketNumber } from '../lib/ticket-number'
 import { afterTicketCreated, changeTicketStatus, type StatusTicket } from './ticket-lifecycle'
 import { createTicketComment } from './ticket-comment'
+import { mailHostError, mailLookup } from '../lib/outbound-url'
 import { mailAuthVerdict } from './mail-reply'
 import { buildTicketFacts, enqueueAutomation } from './automation-events'
 import { triggerNotification } from './notification'
@@ -211,10 +212,11 @@ export function fallbackMessageId(mail: {
  * HTML 降级成纯文本。只在没有 text/plain 时用。
  * 输入是任何人都能寄来的邮件，正则必须是线性的：未闭合的 script / style 一次吃到结尾，
  * 标签里不许再出现 <。否则一封几百 KB 全是 < 的信就能把事件循环占住几分钟。
+ * 结束标签按浏览器的规则认：</style > 这样带空白的也算，认不出来后面的正文会被整段吃掉。
  */
 export function htmlToText(html: string): string {
   return html
-    .replace(/<(script|style)[\s\S]*?(?:<\/\1>|$)/gi, '')
+    .replace(/<(script|style)(?=[\s/>])[\s\S]*?(?:<\/\1(?=[\s/>])[^<>]*>|$)/gi, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
     .replace(/<[^<>]+>/g, '')
@@ -541,7 +543,7 @@ export async function processInboundMail(
           description: autoReply
             ? `收到自动回复 / 退信：${mail.fromAddress ?? ''}（已存为内部评论）`
             : spoofed
-              ? `收到邮件回信：${mail.fromAddress ?? ''}（发件人认证未通过，可能是伪造，已存为内部评论）`
+              ? `收到邮件回信：${mail.fromAddress ?? ''}（发件人认证未通过，或邮件服务器没有给出认证结果，无法确认是本人，已存为内部评论）`
               : requester.isRequester
               ? `收到报单人邮件回信：${mail.fromAddress ?? ''}`
               : `收到邮件回信：${mail.fromAddress ?? ''}（不是本单报单人，已存为内部评论）`,
@@ -628,6 +630,9 @@ export interface ImapCredentials {
  * 打进 stdout。
  */
 async function connect(creds: ImapCredentials) {
+  // 字面 IP 在这里判；主机名由 lookup 对实际要连的地址再判一次
+  const blocked = await mailHostError(creds.host, 'IMAP')
+  if (blocked) throw new Error(blocked)
   const { ImapFlow } = await import('imapflow')
   const client = new ImapFlow({
     host: creds.host,
@@ -635,6 +640,8 @@ async function connect(creds: ImapCredentials) {
     secure: creds.secure,
     auth: { user: creds.username, pass: creds.password },
     logger: false,
+    // tls 选项会并进 net / tls 的 connect 参数，明文连接同样生效
+    tls: { ...mailLookup },
   })
   await client.connect()
   return client

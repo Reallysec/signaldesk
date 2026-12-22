@@ -65,9 +65,17 @@ export async function isRefreshSessionRevoked(token: string, sid: unknown): Prom
   }
 }
 
-/** 请求里 refresh token 的会话编号。重签（切换租户）时带上，退出时才能一起作废 */
-export async function currentSessionId(cookieHeader: string | undefined): Promise<string | undefined> {
+/**
+ * 请求里 refresh token 对应的会话；没有、不是本人的、已退出的返回 null。
+ * why 重签前必须有它：access token 在退出后还能用到自然过期，只凭它换发新会话，退出就白退了。
+ */
+export async function currentSession(
+  cookieHeader: string | undefined,
+  userId: string
+): Promise<{ sid: string; authTime?: number } | null> {
   const token = getRefreshToken(cookieHeader)
   const payload = token ? await verifyJwt(token) : null
-  return token && payload?.type === 'refresh' ? sessionIdOf(token, payload.sid) : undefined
+  if (!token || payload?.type !== 'refresh' || payload.sub !== userId) return null
+  if (await isRefreshSessionRevoked(token, payload.sid)) return null
+  return { sid: sessionIdOf(token, payload.sid), authTime: payload.authTime }
 }

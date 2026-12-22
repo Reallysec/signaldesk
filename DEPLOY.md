@@ -562,4 +562,4 @@ docker stats --no-stream
 | 许可证状态 `INVALID` | 验签失败，或主机指纹变了（换机/重建虚机） | 见[换机](#5-换机) |
 | 许可证状态 `GRACE` | 心跳发不出去 | 查外网与 `RSTLIC_SERVER_URL` 可达性；超出宽限期会掉到 `EXPIRED` |
 | 重启后每次都重新激活 | `RSTLIC_DATA_DIR` 没持久化 | 确认 `./data` 已挂载且归 UID 65532 所有，见[激活状态目录](#3-激活状态目录必须持久化) |
-| 邮件渠道保存 / 测试报「SMTP 主机不能是环回或链路本地地址」 | SMTP 主机是环回或链路本地地址（如宿主机 127.0.0.1 上的本地 MTA），默认拦截；10/8、172.16/12、192.168/16 的内网中继本来就放行 | 环境变量 `OUTBOUND_ALLOW_PRIVATE_SMTP=1` 后执行 `docker compose up -d app`（`restart` 不会重读 `.env`） |
+| 邮件渠道或收件邮箱保存 / 测试报「SMTP 主机不能是环回或链路本地地址」「IMAP 主机不能是环回或链路本地地址」 | 主机是环回或链路本地地址（如宿主机 127.0.0.1 上的本地邮件服务），默认拦截；10/8、172.16/12、192.168/16 的内网邮件服务器本来就放行 | 环境变量 `OUTBOUND_ALLOW_PRIVATE_SMTP=1` 后执行 `docker compose up -d app`（`restart` 不会重读 `.env`） |

@@ -1,11 +1,48 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 import { useEffect, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import {
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query"
 
 import { useAuthStore } from "@/stores/auth-store"
 
 export type SseStatus = "connecting" | "connected" | "reconnecting"
+
+const FLUSH_MS = 3000
+
+/**
+ * 合并短时间内的重复刷新：第一条立即刷，之后每 FLUSH_MS 最多刷一轮。
+ *
+ * why：告警风暴时一分钟上百条工单事件，每条都让页面重拉统计、未读数和列表，
+ * 很快撞上每会话 200 次 / 分钟的限流，分析员自己的操作反而被 429。
+ */
+export function createInvalidator(queryClient: QueryClient) {
+  const pending = new Map<string, QueryKey>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const flush = () => {
+    timer = undefined
+    if (pending.size === 0) return
+    const keys = [...pending.values()]
+    pending.clear()
+    for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
+    timer = setTimeout(flush, FLUSH_MS)
+  }
+
+  return {
+    invalidate(key: QueryKey) {
+      pending.set(JSON.stringify(key), key)
+      if (!timer) flush()
+    },
+    dispose() {
+      clearTimeout(timer)
+      pending.clear()
+    },
+  }
+}
 
 /**
  * 连接 SSE 实时事件流，按事件类型刷掉对应的 React Query 缓存。
@@ -27,6 +64,7 @@ export function useSse(): SseStatus {
 
   useEffect(() => {
     if (!userId) return
+    const { invalidate, dispose } = createInvalidator(queryClient)
 
     const onMessage = (event: MessageEvent) => {
       try {
@@ -36,33 +74,31 @@ export function useSse(): SseStatus {
           case "TICKET_UPDATED":
           case "TICKET_STATUS_CHANGED":
           case "TICKET_ASSIGNED":
-            queryClient.invalidateQueries({ queryKey: ["tickets"] })
-            queryClient.invalidateQueries({
-              queryKey: ["ticket", data.payload?.ticketId],
-            })
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+            invalidate(["tickets"])
+            invalidate(["ticket", data.payload?.ticketId])
+            invalidate(["dashboard"])
             // 新工单、指派会同时产生站内通知
-            queryClient.invalidateQueries({ queryKey: ["notifications"] })
+            invalidate(["notifications"])
             break
           case "ALERT_RECEIVED":
-            queryClient.invalidateQueries({ queryKey: ["alerts"] })
-            queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+            invalidate(["alerts"])
+            invalidate(["dashboard"])
             break
           case "NOTIFICATION":
-            queryClient.invalidateQueries({ queryKey: ["notifications"] })
+            invalidate(["notifications"])
             break
           case "ONCALL_CHANGED":
             // 值班 / 呼叫 / 交接有变化（payload 恒空）：刷掉值班区全部缓存
-            queryClient.invalidateQueries({ queryKey: ["oncall"] })
+            invalidate(["oncall"])
             break
           case "ONCALL_PAGE":
             // 呼到了我（服务端只推给被呼的人）：值班区与站内信一起刷
-            queryClient.invalidateQueries({ queryKey: ["oncall"] })
-            queryClient.invalidateQueries({ queryKey: ["notifications"] })
+            invalidate(["oncall"])
+            invalidate(["notifications"])
             break
           default:
             // 认不出来的事件一律当通知处理，宁可多刷一次通知也不要漏推
-            queryClient.invalidateQueries({ queryKey: ["notifications"] })
+            invalidate(["notifications"])
             break
         }
       } catch {
@@ -100,6 +136,7 @@ export function useSse(): SseStatus {
     return () => {
       window.removeEventListener("pagehide", onHide)
       window.removeEventListener("pageshow", onShow)
+      dispose()
       es.close()
       setStatus("connecting")
     }

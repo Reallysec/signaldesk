@@ -34,7 +34,7 @@ vi.mock('node:dns/promises', () => ({
 
 const { encryptSecret, isEncrypted } = await import('../../server/lib/secret-box')
 const { resolveAiEndpoint } = await import('../../server/services/ai')
-const { outboundUrlError, outboundUrlErrorResolved, smtpHostError } = await import('../../server/lib/outbound-url')
+const { outboundUrlError, outboundUrlErrorResolved, mailHostError } = await import('../../server/lib/outbound-url')
 
 const base = {
   provider: 'DOUBAO',
@@ -114,13 +114,13 @@ describe('出站地址守卫', () => {
   })
 
   it('SMTP 主机只挡环回 / 链路本地，内网中继放行', async () => {
-    expect(await smtpHostError('relay.corp')).toBeNull()
-    expect(await smtpHostError('192.168.10.25')).toBeNull()
-    expect(await smtpHostError('loop.corp')).toMatch(/环回/)
-    expect(await smtpHostError('localhost')).toMatch(/环回/)
-    expect(await smtpHostError('169.254.169.254')).toMatch(/环回/)
-    expect(await smtpHostError('nope.example')).toMatch(/无法解析/)
-    expect(await smtpHostError('')).toMatch(/不能为空/)
+    expect(await mailHostError('relay.corp')).toBeNull()
+    expect(await mailHostError('192.168.10.25')).toBeNull()
+    expect(await mailHostError('loop.corp')).toMatch(/环回/)
+    expect(await mailHostError('localhost')).toMatch(/环回/)
+    expect(await mailHostError('169.254.169.254')).toMatch(/环回/)
+    expect(await mailHostError('nope.example')).toMatch(/无法解析/)
+    expect(await mailHostError('')).toMatch(/不能为空/)
   })
 
   it('resolveAiEndpoint 对上线前写入的内网 baseUrl 再拦一次', () => {

@@ -1,29 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `form-8`.
- * Source: https://reui.io/r/base-nova/form-8.json (components/api-key-dialogs.tsx)
- * Preview: https://reui.io/preview/base/form-8
+ * API Key dialogs: create / edit, issued key, revoke.
  *
- * Dialog shells, ScrollArea body, Field / FieldGroup / FieldSet rows and the
- * ScopeOption checkbox tiles are the block's; class strings verbatim. What
- * changed:
- *
- *   - `"use client"` stripped; `IconPlaceholder` replaced by the lucide icons
- *     it named.
  *   - CreateKeyDialog fields follow server/routes/api-keys.ts createSchema:
  *     name, description, scopes (checkbox tiles, enum from the list response),
  *     expires-at (`<input type="date">` like the old page, empty = never,
  *     stored as that day's 23:59:59), IP allow-list (comma separated). The
- *     block's Stack / Environment selects and the Access owners Combobox have
- *     no backend field and are gone. The same dialog edits (PATCH) when given
- *     a `source` row.
- *   - Validation is the template's useFormErrors + FieldError (error key is
- *     the control id) instead of the block's showNameError flag.
- *   - IssuedKeyDialog is new (from the old page): the plaintext comes back
- *     only in the POST response and is shown exactly once, with copy.
- *   - RevokeKeyDialog copy is the old page's; the key card is the block's.
- *   - Named control-size standards: `icon-sm` close button -> `icon`.
+ *     same dialog edits (PATCH) when given a `source` row.
+ *   - Validation is useFormErrors + FieldError (error key is the control id).
+ *   - IssuedKeyDialog (from the old page): the plaintext comes back only in
+ *     the POST response and is shown exactly once, with copy.
+ *   - RevokeKeyDialog copy is the old page's.
  */
 
 import { useState, type FormEvent } from "react"

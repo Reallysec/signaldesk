@@ -4,20 +4,17 @@
  * 问题 / 变更详情抽屉。
  *
  * 壳照 features/tickets/components/ticket-detail-sheet.tsx（Sheet 外壳、头部编号条、
- * 底部动作条）。正文是 ReUI block `form-7`（ticket-details-form.tsx）的移植：
- * `Frame stacked spacing="sm"`，面板里一串 `EditableDetailRow` 用 `Separator` 隔开，
- * 每行点开就地编辑，按对勾保存。EditableDetailRow 直接复用仓库里同源的
+ * 底部动作条）。正文是 `Frame stacked spacing="sm"`，面板里一串 `EditableDetailRow`
+ * 用 `Separator` 隔开，每行点开就地编辑，按对勾保存。EditableDetailRow 直接复用
  * features/tickets/components/detail-page/editable-detail-row.tsx。
- * Preview: https://reui.io/preview/base/form-7
  *
- * 相对 block 改了什么：
- *   - 行换成问题 / 变更的字段（标题、描述、状态只读、优先级 / 风险 / 类型 Select、
+ *   - 行是问题 / 变更的字段（标题、描述、状态只读、优先级 / 风险 / 类型 Select、
  *     根因、临时规避、实施计划、回退计划、变更授权只读、结果说明、关联工单多选、
  *     创建人 / 创建于 / 更新于只读）。
- *   - 保存走真实 PATCH，block 的 1.8 秒 setTimeout 模拟去掉；一次只编辑一行。
- *   - Tags / Owners 的 Combobox 换成关联工单编辑器：搜索 GET /api/tickets（两个字符起，
- *     同 relations-panel），选中的显示为工单号徽章，可移除。
- *   - 头部「Add note」没有对应接口，去掉；底部动作条放「流转到…」。
+ *   - 保存走真实 PATCH；一次只编辑一行。
+ *   - 关联工单编辑器：搜索 GET /api/tickets（两个字符起，同 relations-panel），
+ *     选中的显示为工单号徽章，可移除。
+ *   - 底部动作条放「流转到…」。
  *   - 非写角色：不给 renderEdit，行退化成只读；动作条隐藏。
  */
 
@@ -128,7 +125,7 @@ function DetailValue({ icon, children, className }: { icon?: ReactNode; children
   )
 }
 
-/** 多行字段的只读显示：block 的 DetailValue 是单行截断，长文本要能换行 */
+/** 多行字段的只读显示：DetailValue 是单行截断，长文本要能换行 */
 function LongText({ value, none }: { value: string | null | undefined; none: string }) {
   return value ? (
     <span className="text-foreground min-w-0 py-1.5 text-sm font-medium whitespace-pre-wrap">{value}</span>

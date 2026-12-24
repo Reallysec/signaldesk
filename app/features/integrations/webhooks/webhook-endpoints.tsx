@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (webhook-endpoints.tsx).
- * Preview: https://reui.io/preview/base/settings-8
+ * The webhook page body.
  *
- * Structure, row order and class strings are the block's. What changed:
- *
- *   - `"use client"` stripped; the block's `page.tsx` wrapper dropped, the
- *     route supplies the page.
- *   - `<Frame>` is `dense` like every other card in this template, so the
- *     block's `px-2! py-2.5!` header override goes with it. The list sits in
+ *   - `<Frame>` is `dense` like every other card in this app. The list sits in
  *     its own FramePanel with a sub-header (count line) the way
  *     settings/sso/sso-security.tsx does, and a first panel carries the old
  *     page's endpoint explanation with the copyable POST URL.
@@ -21,9 +15,9 @@
  *     secret line (masked, eye toggle, copy) and the request / success /
  *     failure counts are the old page's.
  *   - Switch is PATCH status; menu is edit / send test / rotate secret /
- *     delete. "View deliveries" has no backend and is gone. Add opens the
- *     sheet; the block's toast helper announces results, the rotated secret
- *     rides in the toast with a copy button.
+ *     delete. There is no "View deliveries": it has no backend. Add opens the
+ *     sheet; a toast announces results, and the rotated secret rides in the
+ *     toast with a copy button.
  *   - 402 / 403 from the backend renders the Alert instead of the list.
  */
 
@@ -274,7 +268,7 @@ export function WebhookEndpoints({ initialData }: { initialData?: WebhooksResult
         </div>
 
         {forbidden ? null : (
-          // template standard: block ships size="sm" (28px), this template's default is 32px
+          // app standard: controls are 32px (size="default")
           <Button
             size="default"
             onClick={() => {

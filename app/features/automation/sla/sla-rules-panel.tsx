@@ -8,7 +8,7 @@
  * 设置）、启停、删除。旧页行菜单里的「启用 / 停用」改成行 Switch，删除改成
  * DeleteConfirm 二次确认。
  *
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
  * 列写法照 features/settings/announcements/announcements-panel.tsx 与
  * features/integrations/templates/templates-panel.tsx。
  *

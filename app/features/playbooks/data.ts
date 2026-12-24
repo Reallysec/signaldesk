@@ -4,7 +4,7 @@
  * 内置起步模板：旧页 src/features/playbooks/index.tsx 的 TEMPLATES 原样搬来，
  * 纯前端常量，不入库、不污染列表（用户套用后保存出来的才是自己的剧本）。
  *
- * 分类栏是 dialog-5 的形态要求，按模板的告警类型分：每个模板一类，外加「全部」。
+ * 分类栏按模板的告警类型分：每个模板一类，外加「全部」。
  * 分类的文案走 t(key, 兜底)，模板本身的标题与步骤同旧页一样只有中文。
  */
 
@@ -30,7 +30,7 @@ export interface PlaybookTemplate {
   steps: PlaybookStep[]
 }
 
-/** dialog-5 的 CategoryRailTone，只留用到的四种加「全部」 */
+/** 分类栏的配色档位：四种分类加「全部」 */
 export type TemplateCategoryTone = "violet" | "rose" | "amber" | "emerald" | "sky"
 
 export interface TemplateCategory {

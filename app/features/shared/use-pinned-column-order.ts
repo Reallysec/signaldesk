@@ -8,7 +8,7 @@ import { type ColumnDef, type OnChangeFn } from "@tanstack/react-table"
  * `columnOrder` for a grid whose first and last columns must not move.
  *
  * Two things every grid with the toolbar's Settings popover needs, and neither
- * belongs to the ported control itself:
+ * belongs to the control itself:
  *
  *   1. A seeded order. TanStack leaves `columnOrder` at `[]` until a consumer
  *      seeds it, and against an empty array the header menu's Move to Left /

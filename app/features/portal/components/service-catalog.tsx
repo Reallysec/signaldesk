@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `list-9` (manual-integrations-panel.tsx +
- * manual-integration-row.tsx + data.tsx).
- * Preview: https://reui.io/preview/base/list-9
+ * 服务目录。
  *
- * Structure, row order, class strings and control mix are the block's. What
- * changed:
- *
- *   - 演示数据换成 GET /api/templates 里对外开放的模板；每行的「+」打开提交抽屉。
+ *   - 数据是 GET /api/templates 里对外开放的模板；每行的「+」打开提交抽屉。
  *   - 图标由模板的 icon 字段挑 lucide 图标，认不出来回落到 CircleHelp，与旧页一致。
- *   - 底部「Browse More」去掉：目录就这一份，没有更多可翻。
- *   - `max-w-md` 去掉：页面是单列，这张卡与下面的工单卡同宽。
- *   - 空态与骨架屏是本仓库的写法，block 没有。
- *   - 两个文件并成一个：行组件只在这里用。
+ *   - 没有「查看更多」：目录就这一份，没有更多可翻。
+ *   - 不限宽：页面是单列，这张卡与下面的工单卡同宽。
  */
 
 import {

@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-/**
- * Ported from ReUI block `profile-3`.
- * Source: https://reui.io/r/base-nova/profile-3.json (components/field-label-with-hint.tsx)
- * Preview: https://reui.io/preview/base/profile-3
- *
- * Verbatim. Mechanical changes only:
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- */
 
 import { type ReactNode } from "react"
 

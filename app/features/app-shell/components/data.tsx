@@ -1,45 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/data.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. NAV_MAIN reseeded to the help desk nav on the developer's direction:
-//      Dashboard, Tickets, Contacts, Team, Knowledge Base, Reports, Settings.
-//      Seven flat items, no children, so the block renders every row through
-//      its own LeafNavItem branch. Tickets carries a badge and `isActive`.
-//      Icons swapped for the lucide equivalents; the four icons the old seed
-//      used and this one does not are dropped from the import list.
-//   3. NEWS_ARTICLES rewritten, and its `NewsArticle` shape with it. The
-//      block seeded three of the vendor's own release notes, each one linking
-//      to an external changelog and hotlinking a photo from images.unsplash.com
-//      in a data field, which is the hotlink the Definition of done calls a
-//      false pass because no `src="https://"` grep can see it. All three are
-//      gone. The cards are now desk announcements grounded in surfaces this
-//      template really ships: the ticket board's Waiting Customer column and
-//      its paused SLA timer, the knowledge base's Security & Privacy category,
-//      and the Reports scorecard. Shape changes, each one forced by that:
-//        `href` -> `to`, an internal TanStack Router path, and optional so a
-//        card with nothing to open renders no link at all.
-//        `image` -> `artwork`, a local path under public/news/, which is what
-//        removed the hotlink. The three files are 640x360 JPEGs and they are
-//        DECORATION: abstract gradient washes that do not depict the
-//        announcement they sit under. Left as they are.
-//        This comment previously claimed they were hand-written SVGs each
-//        drawing its own announcement - a paused SLA clock, a runbook under a
-//        shield, a scorecard of bars. That was never true of the files on
-//        disk. Unused since announcements dropped artwork; the files were
-//        deleted on 2026-12-16.
-//        `accentClassName` and `icon` went with the interim version rather
-//        than sitting unused behind an opaque image.
-//        `id` added, because dismissal used to key off the href and a card
+//
+//   1. NAV_MAIN is a flat list, no children, so every row renders through the
+//      LeafNavItem branch. Tickets carries a badge.
+//   2. NEWS_ARTICLES are desk announcements grounded in surfaces this app
+//      really ships: the ticket board's Waiting Customer column and its paused
+//      SLA timer, the knowledge base's Security & Privacy category, and the
+//      Reports scorecard. The shape follows from that:
+//        `to` is an internal TanStack Router path, and optional so a card with
+//        nothing to open renders no link at all.
+//        `artwork` is a local path under public/news/, never a hotlinked
+//        remote image. Unused since announcements dropped artwork; the files
+//        were deleted on 2026-12-16.
+//        `id` exists because dismissal used to key off the href and a card
 //        without a link has no key.
-//   Data only. No className, no structure, no component was touched, and the
-//   rest of this file (workspaces, user, system stats) is still the block's
-//   own demo content awaiting direction.
-//   4. `labelKey` added to NavItem / NavChild and every NAV_MAIN row but
-//      contacts (a template demo page, deleted in phase 5). nav-main renders
+//   3. `labelKey` is on NavItem / NavChild and every NAV_MAIN row but
+//      contacts (a demo page, deleted in phase 5). nav-main renders
 //      `t(labelKey)` so the sidebar follows the interface language; `label`
 //      stays as the English fallback. USER and NEWS_ARTICLES are no longer
 //      imported anywhere: nav-user reads the signed-in operator from the
@@ -118,10 +94,10 @@ export type NewsArticle = {
    */
   to?: string
   /**
-   * Artwork for the card's media block, as a path under public/. Hand written
+   * Artwork for the card's media box, as a path under public/. Hand written
    * SVG, drawn on the tokens in src/styles.css so one file reads in light and
-   * in dark, and decorative: the card renders it with an empty alt.
-   * Optional now: an announcement has none and shows its level icon instead.
+   * in dark, and decorative: the card renders it with an empty alt. Optional
+   * now: an announcement has none and shows its level icon instead.
    */
   artwork?: string
   /** 公告级别，没有 artwork 时媒体位显示对应图标 */
@@ -190,7 +166,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <ShieldAlertIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的值班排班 / 呼叫 / 交接班，模板没有这一项
+    // SignalDesk 的值班排班 / 呼叫 / 交接班
     id: "oncall",
     label: "On-call",
     labelKey: "nav.oncall",
@@ -198,7 +174,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <PhoneCallIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的审批中心，模板没有这一项
+    // SignalDesk 的审批中心
     id: "approvals",
     label: "Approvals",
     labelKey: "nav.approvals",
@@ -206,7 +182,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <ClipboardCheckIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的问题与变更（ITSM），模板没有这一项
+    // SignalDesk 的问题与变更（ITSM）
     id: "itsm",
     label: "Problems & Changes",
     labelKey: "nav.itsm",
@@ -214,7 +190,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <GitBranchIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的服务门户（报单人视角），模板没有这一项
+    // SignalDesk 的服务门户（报单人视角）
     id: "portal",
     label: "Service Portal",
     labelKey: "nav.portal",
@@ -234,7 +210,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <BookOpenIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的处置剧本库，模板没有这一项
+    // SignalDesk 的处置剧本库
     id: "playbooks",
     label: "Playbooks",
     labelKey: "nav.playbooks",
@@ -242,7 +218,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <ListChecksIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的资产台账，模板没有这一项
+    // SignalDesk 的资产台账
     id: "assets",
     label: "Assets",
     labelKey: "nav.assets",
@@ -262,7 +238,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <UsersIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的自动化页（SLA / 派工 / 自动化规则 / 周期工单），模板没有这一项
+    // SignalDesk 的自动化页（SLA / 派工 / 自动化规则 / 周期工单）
     id: "automation",
     roles: MANAGER_ROLES,
     label: "Automation",
@@ -271,7 +247,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: <WorkflowIcon aria-hidden="true" />,
   },
   {
-    // SignalDesk 的接入页（Webhook / API Key / 邮件 / 通知模板），模板没有这一项
+    // SignalDesk 的接入页（Webhook / API Key / 邮件 / 通知模板）
     id: "integrations",
     roles: MANAGER_ROLES,
     label: "Integrations",

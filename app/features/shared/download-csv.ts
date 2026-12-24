@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * The one CSV writer in this template.
+ * The one CSV writer in this app.
  *
  * Export buttons used to fire a toast saying the export was ready and then
  * hand the user nothing. This makes them real: the rows on screen are

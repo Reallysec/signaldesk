@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * /reports 概览视图的词汇表与行派生。
+ * /reports 概览视图的词汇表与行派生。三张带走势的指标卡在 operational-metrics.tsx，
+ * 记分卡网格在 agent-scorecard.tsx + scorecard-columns.tsx。
  *
- * 三个捐赠 block 都还在这个目录里：
- *   - `chart-15`  (operational-metrics.tsx) 三张带走势的指标卡
- *   - `chart-28`  (segmented-chart.tsx) 分段条
- *   - `solution-agents-8` (agent-scorecard.tsx + scorecard-columns.tsx) 记分卡网格
- *
- * 模板这里放的是十个演示坐席（AGENT_SCORECARDS）加七月 / 八月两套假月度数字。
- * 数据换成真实接口之后，这个文件只剩词汇表与一个派生函数。
- *
- * 模板字段与后端字段的对应，改列的人先看这张表：
+ * 界面字段与后端字段的对应，改列的人先看这张表：
  *
  *   name / avatar            -> WorkloadItem 同名
  *   team                     -> assignmentGroups[0]。列表接口不带 primaryGroup，
  *                               第一个分组是唯一能拿到的「所属团队」
- *   queue / lead             -> 删。后端没有队列与直属主管的概念
+ *   queue / lead             -> 没有。后端没有队列与直属主管的概念
  *   handled                  -> totalTicketsHandled
  *   breached                 -> 派生：round(handled * (1 - slaComplianceRate))
- *   baseline / current       -> 删。后端没有上月对比值，不编
+ *   baseline / current       -> 没有。后端没有上月对比值，不编
  *   status                   -> 按 slaComplianceRate 分档派生，见 SLA_TIERS
- *   priority / lastCoached / note -> 删。没有教练记录
+ *   priority / lastCoached / note -> 没有。没有教练记录
  */
 
 import type { WorkloadItem } from "@/features/team/api"
@@ -42,7 +35,7 @@ export function formatAvgMinutes(minutes: number, t: Translate): string {
 }
 
 /**
- * 达标率分档，只用模板四个徽章里的三个（improving 需要上月对比，后端没有）。
+ * 达标率分档，共三档（没有 improving：那需要上月对比，后端没有）。
  * 这是派生值：后端只给 slaComplianceRate，档位阈值是这页自己定的，不是数据字段。
  */
 export type ScorecardStatus = "slipping" | "uneven" | "steady"
@@ -78,7 +71,7 @@ export interface IAgentScorecard {
   status: ScorecardStatus
 }
 
-/** 徽章档位与模板一致：destructive / warning / secondary */
+/** 徽章档位：destructive / warning / secondary */
 export const scorecardStatusBadgeVariant: Record<
   ScorecardStatus,
   "destructive-light" | "warning-light" | "secondary"

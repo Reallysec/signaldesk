@@ -73,6 +73,7 @@ RSTLIC_TIME_POLICY=enforce
 
 申请离线 token 需要提供本机的绑机指纹。先启动一次（不填 token 也可以），
 以 `OPS_ADMIN` 登录后在设置、许可证页面读取。
+多实例部署时每个节点的指纹不同，各需一份离线 token：绕过负载均衡，直接打开每个节点自己的地址逐台读取。
 
 激活后的状态落在 `RSTLIC_DATA_DIR`：容器内为 `/app/data/license`，
 对应安装目录的 `./data/license`。

@@ -1,36 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-users-1`.
- * Source: https://reui.io/r/base-nova/solution-users-1.json (components/members-grid.tsx)
- * Preview: https://reui.io/preview/base/solution-users-1
+ * 人员网格。
  *
- * Relocated from staging into this feature folder.
- *
- * Mechanical: the block’s own `page.tsx` demo wrapper was dropped (the route
- * supplies the page shell); `"use client"` stripped (`rsc: false`);
- * `PaginationState`, `RowSelectionState` and `SortingState` moved to type-only
- * imports for `verbatimModuleSyntax`.
- *
- * Behavioural, each carrying its own inline comment below:
+ * Each of these carries its own inline comment below:
  *   1. seat and pending-invite roll-ups count the whole directory, not the
  *      filtered view (here: total and active members);
  *   2. `autoResetPageIndex: false`, so a bulk action on page 2 stays there;
  *   3. the invite sheet’s duplicate-email guard sees the whole directory;
  *   4. one sheet serves Invite and the row menu’s Edit;
  *   5. `sizes={[5, 10, 15]}` on the pager, on the owner’s direction;
- *   6. the toolbar runs on ReUI Filters **v2** (`@reui/filters`), a query
+ *   6. the toolbar runs on Filters **v2** (`components/reui/filters/`), a query
  *      TREE; `flattenFilterConditions` is the bridge back to this grid’s own
  *      predicate — see `memberFieldValues`.
- *   7. `GridSettings` (density / resizable / movable / column chips) replaces
- *      the block's `DataGridColumnVisibility` button, mounted exactly as the
- *      Contacts grid does, with the pinned first/last column guard.
+ *   7. `GridSettings` (density / resizable / movable / column chips), with the
+ *      pinned first/last column guard.
  *
- * 数据源换成 GET /api/users（见 ../api.ts）：行是 useUsersList() 的缓存，路由 loader
- * 预取的那份作 initialData，SSR 直接出有内容的表。模板在本地 state 上改行的地方
- * 全部换成 mutation，成功后 invalidate 让列表回源。分页与筛选在后端（网格只端
- * 当前页，Filters 芯片映射成查询参数，见 conditionsToParams）；排序留在页内，只排
- * 当前页。
+ * 数据源是 GET /api/users（见 ../api.ts）：行是 useUsersList() 的缓存，路由 loader
+ * 预取的那份作 initialData，SSR 直接出有内容的表。改行全部走 mutation，成功后
+ * invalidate 让列表回源。分页与筛选在后端（网格只端当前页，Filters 芯片映射成
+ * 查询参数，见 conditionsToParams）；排序留在页内，只排当前页。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
@@ -167,7 +156,7 @@ function serializeActiveConditionsKey(active: FilterCondition[]) {
   )
 }
 
-/** 芯片字段名 → 后端查询参数；`teams` 是模板的字段名，对应后端的 assignmentGroups */
+/** 芯片字段名 → 后端查询参数；`teams` 对应后端的 assignmentGroups */
 const FIELD_TO_PARAM: Record<string, "name" | "email" | "role" | "status" | "group"> = {
   name: "name",
   email: "email",
@@ -310,8 +299,7 @@ export function MembersGrid({
   const list = useServerList(DEFAULT_LIST_PARAMS.limit)
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({
-      // 模板默认藏三列（Auth、Last Active、Open Tickets）以免横向滚动：这里
-      // 少了 Access 与 Seat 两列，宽度够，只藏登录方式；最后登录与在手量是
+      // 宽度够，只藏登录方式；最后登录与在手量是
       // SOC 主管开这页最想看的两列，留着。
       auth: false,
     })
@@ -708,10 +696,10 @@ export function MembersGrid({
           bodyRow: DENSITY_BODY_ROW[density],
         }}
       >
-        {/* Surface matched to every other card in this template: `Frame dense`. */}
+        {/* Surface matched to every other card in this app: `Frame dense`. */}
         <Frame dense variant="default" spacing="sm" className="w-full">
-          {/* template standard: a card header wraps rather than crushes;
-              `pb-2` extra because the header is not the bottom of its own band. */}
+          {/* app standard: a card header wraps rather than crushes; `pb-2` extra
+              because the header is not the bottom of its own band. */}
           <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-[calc(var(--frame-panel-header-py)+2px)]">
             <div className="flex flex-col gap-0.5">
               <FrameTitle id="page-heading" className="text-balance">

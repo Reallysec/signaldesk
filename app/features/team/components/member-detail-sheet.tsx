@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-users-1`.
- * Source: https://reui.io/r/base-nova/solution-users-1.json (components/member-detail-sheet.tsx)
- * Preview: https://reui.io/preview/base/solution-users-1
+ * 成员详情抽屉。
  *
- * Relocated from staging into this feature folder. One change: the footer.
+ * The footer is the same action bar as the other detail panels — `bg-muted
+ * border-t`, destructive left with `me-auto`, primary right — so View details
+ * ends the same way on every page.
  *
- * The block shipped a full-width "Edit role" beside a "Close", with no way to
- * remove the member from the panel. It now carries the same action bar as the
- * Escalation Queue and Contacts panels — @reui/event-calendar-2's
- * `bg-muted border-t` bar, destructive left with `me-auto`, primary right — so
- * View details ends the same way on every page.
- *
- * 行按后端字段换：角色、状态、分组、用户名、登录方式、双因素、在手 / 上限、
- * SLA 达标率、累计处理、最后登录、ID。席位与 provisioning 两行没有对应，删。
+ * 行跟着后端字段：角色、状态、分组、用户名、登录方式、双因素、在手 / 上限、
+ * SLA 达标率、累计处理、最后登录、ID。席位与 provisioning 没有对应，不放。
  */
 
 import type { ReactElement, ReactNode } from "react"

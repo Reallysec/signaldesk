@@ -1,45 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `navbar-2`.
- * Source: https://reui.io/r/base-nova/navbar-2.json (components/navbar-presence.tsx)
- * Preview: https://reui.io/preview/base/navbar-2
+ * Who is on the desk right now.
  *
- * Why this one: across all thirteen `navbar-*` blocks, the avatar presence
- * group is the only element ReUI puts in a navbar that shows information
- * without being clicked — four separate blocks ship it (navbar-1, 2, 7, 11).
- * Everything else on the right of a ReUI navbar is a button, a dropdown or a
- * popover. For a help desk the fact worth reading at a glance is who is on the
- * desk right now, so this is the block that fits.
+ * Why this is in the navbar: the avatar presence group shows information
+ * without being clicked; everything else on the right of the bar is a button, a
+ * dropdown or a popover. For a help desk the fact worth reading at a glance is
+ * who is on the desk right now.
  *
- * Structure, layout and every className are the block's. Changes:
- *
- * Mechanical
- *   1. `"use client"` stripped (`rsc: false`).
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *
- * Data
- *   3. The block ships three hardcoded Unsplash faces and a literal
- *      `TEAM_EXTRA_COUNT = 8`. The roster is read from the Team directory
- *      instead, so the bar shows the agents this workspace actually has, the
- *      overflow count is real, and one person keeps one avatar file across the
- *      product. Only Active members are on shift — Invited, Suspended and
- *      Deactivated are not at the desk.
- *
- * Template standards, named at the site
- *   4. A Tooltip per avatar. The block's stack is anonymous; a face with no
- *      name is a control that makes the user hover-and-guess.
- *   5. Send invite is never `disabled` and validates through
- *      `useFormErrors()` with a `<FieldError>` under the control — the block
- *      ships `disabled={!email.trim()}` and no validation at all.
- *
- * SignalDesk
- *   6. The roster is GET /api/users (features/team/api.ts useUsers), fetched
+ *   1. The people are read from the Team directory, so the bar shows the
+ *      agents this workspace actually has, the overflow count is real, and one
+ *      person keeps one avatar file across the product. Only Active members are
+ *      on shift — Invited, Suspended and Deactivated are not at the desk.
+ *   2. A Tooltip per avatar. A face with no name is a control that makes the
+ *      user hover-and-guess.
+ *   3. Send invite is never `disabled` and validates through
+ *      `useFormErrors()` with a `<FieldError>` under the control.
+ *   4. The list is GET /api/users (features/team/api.ts useUsers), fetched
  *      on the client like the header's category switcher: the server renders
  *      an empty group and no count, hydration fills it in. On shift means
  *      status ACTIVE and availableForAssignment. Tooltip shows the person's
  *      assignment groups, or their role when they have none.
- *   7. Creating a user needs username, name and role (POST /api/users), so the
+ *   5. Creating a user needs username, name and role (POST /api/users), so the
  *      one-field shortcut cannot finish an invite. It validates the address,
  *      checks it against the real directory, then hands off to the Team page
  *      where the invite sheet lives. The button is hidden for roles that
@@ -223,11 +205,11 @@ export function NavbarPresence() {
               setOpen(next)
             }}
           >
-            {/* Square on mobile, labelled pill from `md` up. The block ships one
-                padded button whose label just disappears below `md`, which left a
-                38px-wide rectangle around a 16px icon — neither a square nor a
-                button with a name. `size="icon"` makes it exactly 32×32, and the
-                padding comes back with the label. */}
+            {/* Square on mobile, labelled pill from `md` up. One padded button
+                whose label just disappears below `md` leaves a 38px-wide
+                rectangle around a 16px icon — neither a square nor a button with
+                a name. `size="icon"` makes it exactly 32×32, and the padding
+                comes back with the label. */}
             <PopoverTrigger
               render={
                 <Button

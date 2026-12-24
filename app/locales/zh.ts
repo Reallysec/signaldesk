@@ -42,6 +42,9 @@ const zh: Record<string, string> = {
   'app.title': '{0} 工单管理平台',
   'auth.signInTitle': '登录 {0} 工单管理平台',
   'auth.signInDesc': '输入邮箱和密码登录。',
+  'auth.demoSignInDesc': '公开演示环境，账号已填好，直接登录即可。请勿输入真实数据。',
+  'demo.badge': '演示环境',
+  'demo.hint': '数据定期重置；账号、集成与系统设置不可修改。请勿输入真实数据。',
   'auth.pitchTitle': '告警进来，工单出去。',
   'auth.pitchAlerts': '告警自动成单，按规则分派到人',
   'auth.pitchSla': 'SLA 倒计时与升级，违约前有人接手',
@@ -2645,7 +2648,7 @@ const zh: Record<string, string> = {
   'pb.progress': '进度',
   'pb.appliedBy': '套用人',
   'pb.selectPlaceholder': '选择一个已发布剧本…',
-  // 团队页（模板 Team 页移植）
+  // 团队页
   'common.filter': '筛选',
   'common.priority': '优先级',
   'common.clear': '清除',

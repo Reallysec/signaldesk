@@ -1,25 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-agents-3`.
- * Source: https://reui.io/r/base-nova/solution-agents-3.json (components/run-header.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-3
+ * Content-level secondary header, non-sticky: left is the ticket's identity,
+ * right is the live action bar.
  *
- * Content-level secondary header (navbar-5 run-control grammar, non-sticky):
- * left is the queue context and run identity, right is the live action bar.
- * Structure and classes are the block's; only the data and what the buttons do
- * changed:
+ *   左：工单 / TKT-… [状态徽章]，标题 · 分类，关注人头像组（真实 watchers）
+ *   右：AI 分析、流转状态（下拉，只列状态机允许的目标）、关注 / 取消关注，
+ *       更多：复制单号 / 删除
  *
- *   Run Queue / RUN-4822 [Failed]   -> 工单 / TKT-… [状态徽章]
- *   agent · environment             -> 标题 · 分类
- *   watching owners avatar group    -> 关注人头像组（真实 watchers）
- *   Approve (outline)               -> AI 分析
- *   Retry Step (primary)            -> 流转状态（下拉，只列状态机允许的目标）
- *   Pause (icon)                    -> 关注 / 取消关注
- *   More: Export / Copy id          -> 复制单号 / 删除
- *
- * Control size: the block ships `size="sm"` / `icon-sm`, which is 28px under
- * base-nova; this template's tier is 32px (see bulk-action-bar.tsx for the
+ * Control size: this app's tier is 32px (see bulk-action-bar.tsx for the
  * measurement), so every control here is `default` / `icon`.
  */
 

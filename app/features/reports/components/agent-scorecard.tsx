@@ -1,50 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-agents-8`.
- * Source: https://reui.io/r/base-nova/solution-agents-8.json (components/case-results.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-8
+ * 坐席记分卡网格。
  *
- * Structure verbatim: `DataGrid` → `Frame variant="default"` → `FrameHeader`
- * carrying a `Field`+`Switch` → `FramePanel p-0! shadow-none!` with the
- * `Filters` + Clear row over `DataGridScrollArea`/`DataGridTable` → `FrameFooter`
- * with `DataGridPagination`. `pageSize: 5` is the block's own default. Changes:
- *
- * Mechanical
- *   1. `IconPlaceholder` resolved to its `lucide` prop.
- *   2. Renamed to the domain — see `scorecard-columns.tsx` for the full map.
- *      The block's six filter fields become agent / team / queue / status /
- *      priority / lead.
- *   3. `IReportPeriod` is not carried over. The block hands the grid a whole
- *      period object because its sibling chart needs the trend and the release
- *      markers; here the two month labels are two strings in `./data`, and the
- *      rows come from the seed. Nothing else in that interface had a consumer.
- *
- * 数据（本轮改动）
- *   4. 行来自 GET /api/users/workload（复用团队页的 fetchWorkload），只列在岗的
+ *   1. 行来自 GET /api/users/workload（复用团队页的 fetchWorkload），只列在岗的
  *      分析师与 SOC 主管，字段对应表见 ./data.tsx。
- *   5. "Regressions Only" → 「只看下滑」：达标率低于 SLA_TIERS.uneven 的人。
- *      模板的 queue / lead / priority 筛选项后端没有对应字段，去掉；Queue 改成
- *      按所属组（assignmentGroups[0]）筛。教练备注没有，行不再可展开。
- *
- * Filters v2, 2026-08-21
- *   6. The block's toolbar was `@reui/filters` v1, a single 2164-line module
- *      whose state was a FLAT `Filter[]`. ReUI replaced it with the v2 family
- *      under `components/reui/filters/`, whose state is a query TREE and whose
- *      exports share nothing with v1 (v1 had 16, v2 has 220, intersection
- *      zero). What changed here, and nothing else did:
- *        - `Filter[]` + `onChange` become `FilterQuery` + `onQueryChange`, and
- *          the six `FilterFieldConfig`s become `FilterField`s (`key` → `id`).
- *          The four `w-*` widths the fields carried are dropped: v2's
- *          `className` lands on the option editor's PANEL rather than on an
- *          inline control, and the panels size themselves.
- *        - `getActiveFilters` + `filterValue` + `applyFilters` are now
- *          `flattenFilterConditions(query)` fed into the SAME operator switch,
- *          which is why every operator this grid learned today still works.
- *        - the bespoke Clear button becomes the primitive's own `showClear`,
- *          which clears through `onQueryChange` and so still resets the page.
- *        - `customValueRenderer` becomes the field's `renderValue`, and the
- *          option lists gained the mark their COLUMN draws: see `filterFields`.
+ *   2. 「只看下滑」：达标率低于 SLA_TIERS.uneven 的人。按所属组
+ *      （assignmentGroups[0]）筛；queue / lead / priority 后端没有对应字段，不提供。
+ *      教练备注没有，行不可展开。
+ *   3. The toolbar runs on Filters v2 (`components/reui/filters/`), whose state
+ *      is a query TREE:
+ *        - `flattenFilterConditions(query)` is fed into the operator switch
+ *          that does the filtering.
+ *        - Fields carry no `w-*` width: `className` lands on the option editor's
+ *          PANEL rather than on an inline control, and the panels size
+ *          themselves.
+ *        - Clear is the primitive's own `showClear`, which clears through
+ *          `onQueryChange` and so still resets the page.
+ *        - Option lists carry the mark their COLUMN draws, through the field's
+ *          `renderValue`: see `filterFields`.
  */
 
 import { useCallback, useMemo, useState } from "react"
@@ -480,20 +454,17 @@ export function AgentScorecard({
           dense: true,
         }}
       >
-        {/* SURFACE: matched to the template's other three data grids, on the
-              owner's instruction, 2026-08-19 — "boshqa data-grid ga qarab qil".
+        {/* SURFACE: matched to the app's other three data grids, on the owner's
+              instruction, 2026-08-19 — "boshqa data-grid ga qarab qil".
               `contacts-grid.tsx`, `members-grid.tsx` and `exception-grid.tsx`
-              all open with the identical
-              `<Frame dense variant="default" spacing="sm">` over a
-              `<FramePanel className="p-0 shadow-none">`, and this card is now
-              the fourth. A grid that carries a different shell from the other
-              three is the thing a buyer notices clicking between pages.
+              all open with the identical `<Frame dense variant="default"
+              spacing="sm">` over a `<FramePanel className="p-0 shadow-none">`,
+              and this card is now the fourth. A grid that carries a different
+              shell from the other three is the thing a buyer notices clicking
+              between pages.
 
-              The block ships `variant="default"` with default spacing and
-              `p-0! shadow-none!`. Three things change and all three are the
-              house standard, not a preference: `dense` and `spacing="sm"` are
-              added, and the panel's two `!` marks are dropped because the
-              siblings do not need them either.
+              `dense`, `spacing="sm"` and a panel without `!` marks are the
+              house standard, not a preference.
 
               Two other surfaces were tried in this slot first and both were
               rejected — `inverse` (only swaps which grey sits on the frame and
@@ -501,8 +472,8 @@ export function AgentScorecard({
               the panel as a raised card). Consistency with the other grids beat
               both.
 
-              The card SHELL is all that changes. Rows, dividers and
-              `cellBorder` are untouched. */}
+              This is about the card SHELL only, not rows, dividers or
+              `cellBorder`. */}
         <Frame
           dense
           variant="default"

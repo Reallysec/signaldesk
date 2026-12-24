@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-/**
- * Ported from ReUI block `solution-agents-3`.
- * Source: https://reui.io/r/base-nova/solution-agents-3.json (components/editable-detail-row.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-3
- *
- * Mechanical only: `"use client"` stripped (`rsc: false`); every
- * `IconPlaceholder` resolved to the lucide icon its own `lucide` prop named.
- * Classes, structure and the focus-on-edit effect are the block's.
- */
 
 import { useEffect, useRef, type ReactNode } from "react"
 import { CheckIcon, InfoIcon, PencilIcon, XIcon } from "lucide-react"

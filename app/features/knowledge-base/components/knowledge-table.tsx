@@ -4,7 +4,7 @@
  * 知识库表格视图（?view=table）。卡片视图（knowledge-base-grid.tsx）原样保留。
  *
  * 旧页 src/features/knowledge/ 的搜索框与状态筛选在卡片视图里没有位置，落到这里。
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
  * 写法照 features/playbooks/playbooks-panel.tsx：卡头右侧放 搜索 + 状态 Select +
  * 分类 Select + 视图切换；新建主按钮留在页头，抽屉状态归 KnowledgeBaseGrid 管，
  * 这里只把「打开哪篇」「编辑哪篇」往上报。

@@ -1,58 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-3`.
- * Source: https://reui.io/r/base-nova/profile-3.json (components/profile.tsx)
- * Preview: https://reui.io/preview/base/profile-3
+ * `<Card>` rather than this app's usual `Frame`: this is its own screen, so no
+ * Frame and Card meet on one page.
  *
- * The structure is the block's: the sync Alert, the avatar upload row, the two
- * `Separator`-divided sections, both `FieldGroup className="grid gap-x-6 gap-y-6
- * md:grid-cols-2"` grids, every field in its shipped order, and the
- * `CardFooter` with its sentence and its Reset / Save Changes pair. No class
- * string touched, no field added or dropped.
- *
- * `<Card>` rather than this template's usual `Frame`: the standard allows a
- * plain shadcn Card exactly where a relocated block ships Card wholesale, and
- * this is its own screen, so no Frame and Card meet on one page.
- *
- * Mechanical
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop (in the sibling files).
- *   3. The block's `profile-3-*` ids become `profile-*`; the id is the error
- *      key, so it has to read as this app's, not as a block sample's.
+ * The `profile-*` ids double as the error keys, so they have to read as this
+ * app's own.
  *
  * Domain
- *   4. 身份来自 GET /api/auth/me（路由 loader 预取，见 ../api.ts 的 Me）。
- *      firstName + lastName 拼成 name 存后端，读回来按第一个空格拆，中文名没有
- *      空格就整个给 firstName。邮箱是登录凭证，只读；username 后端 /me 不返回，
- *      改成只读展示邮箱 @ 前缀；role 只读展示真实角色。其余模板字段
- *      （preferredName、website、时区、语言、周起始、时间格式）存
- *      preferences.profile。头像走 POST /api/auth/me/avatar，保存时先传图再 PATCH。
+ *   身份来自 GET /api/auth/me（路由 loader 预取，见 ../api.ts 的 Me）。
+ *   firstName + lastName 拼成 name 存后端，读回来按第一个空格拆，中文名没有
+ *   空格就整个给 firstName。邮箱是登录凭证，只读；username 后端 /me 不返回，
+ *   改成只读展示邮箱 @ 前缀；role 只读展示真实角色。其余字段
+ *   （preferredName、website、时区、语言、周起始、时间格式）存
+ *   preferences.profile。头像走 POST /api/auth/me/avatar，保存时先传图再 PATCH。
  *
- * Behaviour — the block ships this form inert: every input is `defaultValue`,
- * and Reset and Save Changes have no handlers at all.
- *   5. The four text fields that a person can empty are controlled and
- *      validated through `features/shared/use-form-errors.ts`, with ReUI's
+ * Behaviour
+ *   1. The four text fields that a person can empty are controlled and
+ *      validated through `features/shared/use-form-errors.ts`, with
  *      `<FieldError>` under the control and the error key equal to the DOM id.
- *      The selects, the combobox and the phone field keep the block's
- *      `defaultValue`: they always hold a value, so there is nothing to
- *      validate, and controlling them would mean editing the block's own
- *      `profile-form-fields.tsx`.
- *   6. Reset really resets. The controlled fields go back to the seed and the
+ *      The selects, the combobox and the phone field keep `defaultValue`: they
+ *      always hold a value, so there is nothing to validate, and controlling
+ *      them would mean editing `profile-form-fields.tsx`.
+ *   2. Reset really resets. The controlled fields go back to the seed and the
  *      uncontrolled pickers remount via `formKey` — without that bump a Reset
  *      would silently leave the pickers on whatever the user had chosen, which
  *      is worse than no Reset at all.
- *   7. The submit button is never disabled. A greyed-out Save can never say
+ *   3. The submit button is never disabled. A greyed-out Save can never say
  *      what is missing; `validate()` does.
  *
- * Width: the block caps its own panel because it ships as a standalone demo
- * page. Design decision: full width here, like the other six pages
- * in this app.
-
- * Design decision: the page title is `text-lg`, matching Billing and
- * Notification Settings. profile-3 ships it at `text-2xl` because it is a
- * standalone demo page; the other two blocks ship theirs at `text-xl`, so
- * all three needed bringing to one size.
+ * Width: design decision, full width here, like the other pages in this app.
+ *
+ * Design decision: the page title is `text-lg`, matching Notification
+ * Settings, so every /account page carries one title size.
  */
 
 import { useState } from "react"
@@ -107,7 +87,7 @@ const pick = (options: SelectOption[], value: string | undefined) =>
 
 const FORM_ID = "profile-form"
 
-/** 后端 /me 摊平成表单的初始值；模板字段缺省回落到 PROFILE_IDENTITY 的演示值 */
+/** 后端 /me 摊平成表单的初始值；没存过的字段回落到 PROFILE_IDENTITY 的演示值 */
 function toForm(me: Me, uiLanguage: string) {
   const profile = me.preferences.profile ?? {}
   const [firstName, ...rest] = (me.name ?? "").trim().split(/\s+/)
@@ -164,7 +144,7 @@ export function ProfileSettings({ initialMe }: { initialMe: Me }) {
     label: t(ROLE_LABEL_KEY[me.role as UserRole] ?? me.role, me.role),
   }
 
-  // Bumped on Reset so the block's uncontrolled pickers go back to their seed.
+  // Bumped on Reset so the uncontrolled pickers go back to their seed.
   const [formKey, setFormKey] = useState(0)
 
   const { errors, validate, clearError, resetErrors } = useFormErrors()
@@ -259,17 +239,13 @@ export function ProfileSettings({ initialMe }: { initialMe: Me }) {
             styled FieldError never renders. */}
         <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
           <Card className="overflow-hidden p-0">
-            {/* Design decision: tighter. The block ships this card as
-                `px-6 py-7 sm:px-8` with a `my-6` rule under the avatar row —
-                generous because it is a standalone demo page. Inside this app
-                it sits under a tab bar and a page heading, so the vertical
-                rhythm is one step down. Design decision: px equals py, so the card
-                is an even 20px on all four sides — the block's `px-6 py-7
-                sm:px-8` is uneven by design because it is a standalone page.
-                The footer's px follows so its buttons line up with the fields
-                above them. The bottom is one step tighter again: the last row
-                inside is a Field whose own leading already sits under it, so a
-                full 20px there reads deeper than the top. */}
+            {/* Design decision: tight. Inside this app the card sits under a tab
+                   bar and a page heading, so the vertical rhythm is one step down.
+                   Design decision: px equals py, so the card is an even 20px on all
+                   four sides. The footer's px follows so its buttons line up with the
+                   fields above them. The bottom is one step tighter again: the last row
+                   inside is a Field whose own leading already sits under it, so a
+                   full 20px there reads deeper than the top. */}
             <CardContent className="p-5 pb-1">
               <div>
                 <div className="space-y-4">

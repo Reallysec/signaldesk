@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/app-sidebar.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   Nothing else is changed: no className, no structure, no seed data. The
-//   block's demo content stands until the developer directs otherwise.
-//   2. SignalDesk: `NEWS_ARTICLES` is replaced by GET /api/announcements
-//      (features/app-shell/api.ts), mapped onto the block's NewsArticle shape:
-//      title, summary = first line of the body cut at 80 characters, level for
-//      the icon tile, and `to` = /settings/announcements for roles that manage
-//      them. Fetched on the client; with no announcement the block is not
-//      mounted at all.
+//
+// The news cards are GET /api/announcements (features/app-shell/api.ts),
+// mapped onto the NewsArticle shape: title, summary = first line of the body
+// cut at 80 characters, level for the icon tile, and `to` =
+// /settings/announcements for roles that manage them. Fetched on the client;
+// with no announcement the news area is not mounted at all.
 import { useMemo } from "react"
 import { getRouteApi } from "@tanstack/react-router"
 

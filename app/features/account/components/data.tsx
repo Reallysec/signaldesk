@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-3`.
- * Source: https://reui.io/r/base-nova/profile-3.json (components/data.tsx)
- * Preview: https://reui.io/preview/base/profile-3
+ * Types and option arrays for the profile page.
  *
- * Every type and every option array is the block's. Changes, all of them seed:
- *
- *   1. The identity is Pulse's own signed-in operator, read from
+ *   1. The identity is the app's own signed-in operator, read from
  *      `app-shell/data.tsx` rather than copied — `USER` already carries the
  *      name, email and avatar the sidebar shows, and a profile page that
  *      disagrees with the avatar menu two clicks away is the first thing a
  *      buyer notices. Only the fields the shell does not carry are seeded here.
  *   2. `ROLE_OPTIONS` are help-desk roles taken from the Team page's own
- *      `MemberRole` vocabulary, not the block's product/growth/customer ops.
- *   3. `TIMEZONE_GROUPS` keeps the block's three groups and its exact entries.
+ *      `MemberRole` vocabulary.
  *
  * customize: replace with the buyer's own identity provider fields.
  */
@@ -36,7 +31,7 @@ export type SelectOption = {
 // ── Data ──
 
 /** Nick Bold's own record. Name, email and avatar come from the shell. */
-/** 模板字段的缺省值，只在 /me 的 preferences.profile 里没存过时用 */
+/** 没有后端列的字段的缺省值，只在 /me 的 preferences.profile 里没存过时用 */
 export const PROFILE_IDENTITY = {
   language: "zh",
   timeFormat: "24-hour",

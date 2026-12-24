@@ -7,7 +7,7 @@
  * fail-closed 的（server/middleware/reporter-guard.ts），这页只碰
  * /api/templates 与 /api/tickets。不加角色拦截：内部人员也能打开看客户视角。
  *
- * 三块拼：目录是 list-9，提交抽屉是 sheet-1，我的工单是 settings-14 的壳。
+ * 三块拼：服务目录、提交抽屉、我的工单（SettingsGrid 的壳）。
  */
 
 import { useState } from "react"

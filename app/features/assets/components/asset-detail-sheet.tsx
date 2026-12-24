@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/stock-detail-sheet.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 资产详情抽屉。
  *
- * 改了什么：
- *   1. 数据换成 GET /api/assets/:id、/:id/tickets、/:id/alerts 三个查询（../api.ts）。
- *   2. 分段按旧页三页签摞成 block 的分段：Hero（在办工单数）、基本信息（block 的
- *      Details dl）、历史工单（block 的 Movements Timeline，每条 Link 到
- *      /tickets/$ticketId）、关联告警（block 的 Lots 行）。
- *   3. block 的 Lots 段挪到最后放告警；头部关闭按钮换 SheetCloseButton
- *      （features/shared/sheet-close-button.tsx）；IconPlaceholder 换 lucide 直引。
- *   4. 底部加动作条（编辑 / 删除），同 ticket-detail-sheet 的写法；只给管理员。
+ *   1. 数据是 GET /api/assets/:id、/:id/tickets、/:id/alerts 三个查询（../api.ts）。
+ *   2. 旧页的三个页签摞成分段：Hero（在办工单数）、基本信息、历史工单（Timeline，
+ *      每条 Link 到 /tickets/$ticketId）、关联告警（放最后）。
+ *   3. 头部关闭按钮用 SheetCloseButton（features/shared/sheet-close-button.tsx）。
+ *   4. 底部动作条（编辑 / 删除），同 ticket-detail-sheet 的写法；只给管理员。
  *   5. 文案走 useLanguage()；时间走 formatDateTime。
  */
 import { type ReactNode } from "react"
@@ -61,7 +57,7 @@ import {
 import { TYPE_ICON, critLabelKey, typeLabelKey } from "../data"
 import { AssetStatusBadge, CriticalityBadge } from "./ledger-columns"
 
-// Section wrapper: the px-5 rhythm and Separator between blocks from sheet-11.
+// Section wrapper: the px-5 rhythm and Separator between sections.
 function Section({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 px-5 py-4">
@@ -75,7 +71,7 @@ function Section({ label, children }: { label?: string; children: ReactNode }) {
   )
 }
 
-// FactRow: definition facts as a label/value dl, the grammar from sheet-11.
+// FactRow: definition facts as a label/value dl.
 function FactRow({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="contents">
@@ -87,7 +83,7 @@ function FactRow({ label, value, mono }: { label: string; value: ReactNode; mono
   )
 }
 
-// AlertRow: block 的 LotRow，告警标题 + 命中的 IOC，右侧严重度 / 状态徽章。
+// AlertRow: 告警标题 + 命中的 IOC，右侧严重度 / 状态徽章。
 function AlertRow({ alert, t }: { alert: AssetAlert; t: (k: string, ...a: string[]) => string }) {
   return (
     <div className="flex items-start justify-between gap-3">
@@ -105,8 +101,8 @@ function AlertRow({ alert, t }: { alert: AssetAlert; t: (k: string, ...a: string
   )
 }
 
-// TicketRow: block 的 EventRow（timeline-1 的 TimelineItem / Header / Indicator 语法）
-// 换成一张历史工单，标题是到详情页的 Link。
+// TicketRow: 一张历史工单（Timeline 的 TimelineItem / Header / Indicator），
+// 标题是到详情页的 Link。
 function TicketRow({
   ticket,
   step,

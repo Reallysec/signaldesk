@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * The one close button every sheet in this template uses.
+ * The one close button every sheet in this app uses.
  *
  * Why it exists. Each sheet turns the primitive's own corner button off with
  * `showCloseButton={false}` and puts its own in the header, so that the button
@@ -23,9 +23,9 @@
  * sheets a reader could only leave by Escape, the scrim, or a footer button.
  * Design decision: one pattern, repeated.
  *
- * The size is `icon`, the 32px tier, because that is this template's control
- * standard — counted across `src/features`, 70 Buttons sit on it against 16 on
- * the 28px tier. The three `icon-sm` sheets were the drift, not the rule.
+ * The size is `icon`, the 32px tier, because that is this app's control standard —
+ * counted across `src/features`, 70 Buttons sit on it against 16 on the 28px tier.
+ * The three `icon-sm` sheets were the drift, not the rule.
  *
  * `label` is per sheet on purpose. "Close" alone is fine for a sighted user who
  * can see which panel is open; a screen-reader user hears the button out of

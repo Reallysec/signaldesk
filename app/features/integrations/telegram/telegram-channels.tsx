@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Telegram 渠道列表。照 email/email-channels.tsx 的同一个 ReUI `settings-8` 移植：
+ * Telegram 渠道列表。写法同 email/email-channels.tsx：
  *
  *   - 行是 GET /api/configs/channels 里 type=TELEGRAM 的条目
  *   - 第一块面板是接入说明（BotFather 建 bot、拉进群设管理员、开话题模式、绑定账号）

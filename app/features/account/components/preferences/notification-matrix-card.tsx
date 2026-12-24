@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-5`.
- * Source: https://reui.io/r/base-nova/profile-5.json (components/notification-matrix-card.tsx)
- * Preview: https://reui.io/preview/base/profile-5
- *
- * Verbatim. Mechanical changes only:
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *   3. 接旧页 src/features/settings/notifications 的两个总开关：表头 Email / In App
- *      各加一个 Switch，对应 /me 的 emailNotifications / pushNotifications；总开关
- *      关掉时该列的行级 Checkbox 置灰。行级 Checkbox 改受控，落
- *      preferences.notifications.matrix[行 id][列 id]，没存过的格子按开启算。
+ * 接旧页 src/features/settings/notifications 的两个总开关：表头 Email / In App
+ * 各一个 Switch，对应 /me 的 emailNotifications / pushNotifications；总开关
+ * 关掉时该列的行级 Checkbox 置灰。行级 Checkbox 受控，落
+ * preferences.notifications.matrix[行 id][列 id]，没存过的格子按开启算。
  */
 
 import { Badge } from "@/components/reui/badge"

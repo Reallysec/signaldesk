@@ -6,11 +6,11 @@
  * 能力逐项对齐：组列表（类型、停用、不参与派工三种徽章，成员数、在手 / 上限、
  * 组长、技能）、新建、编辑（组名不可改）、管理成员、删除。取数走 ../api.ts。
  *
- * 外壳全部是模板现成的模块：列表用人员网格那张 ReUI DataGrid（Frame dense +
+ * 外壳全部是现成的模块：列表用人员网格那张 DataGrid（Frame dense +
  * DataGridScrollArea + DataGridPagination，列头、骨架、密度、边距同 members-grid），
  * 行菜单是同一套 View / Edit / 分隔线 / Delete；新建、编辑与成员抽屉照
  * add-ticket-sheet 的 Sheet 外壳与 Field / useFormErrors 验证，删除用 AlertDialog。
- * 旧页的卡片网格不是模板模块，不保留。
+ * 旧页的卡片网格不保留。
  *
  * 门禁：/api/user-groups 是 SOC_MANAGER / OPS_ADMIN 加企业版两道门。非管理员根本
  * 不打接口（父组件传 canManage=false），管理员遇到版本门禁的 402 也降级成一句
@@ -124,7 +124,7 @@ const GROUP_NAME_PATTERN = /^[a-z0-9][a-z0-9-_]*$/
 const SHEET_CLASS =
   "inset-y-4! right-4! left-auto z-50 flex h-[calc(100svh-2rem)]! w-[min(32rem,calc(100vw-2rem))]! max-w-[32rem]! flex-col gap-0 overflow-hidden rounded-xl border-0! bg-popover p-0 outline-none"
 
-/** 同 members-grid：模板出厂的行高 */
+/** 同 members-grid：默认行高 */
 const BODY_ROW_CLASS = "[&>td]:h-14"
 
 export function UserGroupsPanel({

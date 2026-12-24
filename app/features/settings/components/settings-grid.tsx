@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-14` (api-integrations-grid.tsx).
- * Preview: https://reui.io/preview/base/settings-14
+ * 公告页、租户页等列表页共用的壳：Frame 卡头（标题 + 说明 + 右侧动作按钮）、
+ * DataGrid、底部分页。各页自己只配列与抽屉。
  *
- * 公告页与租户页共用的壳：Frame 卡头（标题 + 说明 + 右侧动作按钮）、DataGrid、
- * 底部分页。两页各自只配列与抽屉。相对 block 改了什么：
- *
- *   - 「Pause all」Switch 去掉：两页都没有对应接口。
- *   - 演示数据换成 props 传入的真实行；分页 / 排序状态留在这里。
+ *   - 数据是 props 传入的真实行；分页 / 排序状态留在这里。
  *   - DataGrid 的 Frame dense、边距、骨架屏、空态与 402 / 403 降级写法照
  *     features/team/components/user-groups-panel.tsx，跟团队页保持同一套外观。
- *   - 列尺寸类：block 的 size="sm" 是 28px，本模板 32px，按钮一律 default。
+ *   - 按钮一律 default（全站控件 32px）。
  */
 
 import { useState, type ReactNode } from "react"
@@ -41,7 +37,7 @@ import {
 } from "@/components/reui/frame"
 import { Separator } from "@/components/ui/separator"
 
-/** 同 members-grid：模板出厂的行高 */
+/** 同 members-grid：默认行高 */
 const BODY_ROW_CLASS = "[&>td]:h-14"
 
 export function SettingsGrid<T extends RowData>({

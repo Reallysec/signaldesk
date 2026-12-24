@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (endpoint-url-copy.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * IconPlaceholder resolved to lucide; tooltip text and aria labels go through
- * i18n. `value` is what gets copied; `display` (optional) is what is shown,
- * for the old page's masked secret with an eye toggle. Otherwise verbatim.
+ * Tooltip text and aria labels go through i18n. `value` is what gets copied;
+ * `display` (optional) is what is shown, for the old page's masked secret with
+ * an eye toggle.
  */
 
 import { CheckIcon, CopyIcon } from "lucide-react"

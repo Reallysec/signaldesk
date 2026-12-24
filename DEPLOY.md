@@ -294,12 +294,10 @@ RSTLIC_TIME_POLICY=enforce
 ```
 
 申请离线 token 时需要提供本机的**绑机指纹**。启动一次（不填 token 也可以），
-以 `OPS_ADMIN` 登录后在 **设置 → 许可证** 页面读取，或直接查库：
+以 `OPS_ADMIN` 登录后在 **设置 → 许可证** 页面读取。
 
-```bash
-docker compose exec postgres \
-  psql -U signaldesk -d signaldesk -At -c 'SELECT fingerprint FROM "License";'
-```
+多实例部署时每个节点的指纹不同，各需一份离线 token。绕过负载均衡、直接打开每个节点自己的地址，
+逐台读取。不要查数据库里的 `License` 表：各节点共用那一行，后启动的会覆盖先启动的。
 
 ### 3. 激活状态目录必须持久化
 

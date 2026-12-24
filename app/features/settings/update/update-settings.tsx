@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-3`, by way of
- * features/settings/components/general-settings.tsx: same `Frame dense` +
- * SettingField 行 + FrameFooter 的壳，只换数据源与文案。
+ * 壳同 features/settings/components/general-settings.tsx：`Frame dense` +
+ * SettingField 行 + FrameFooter，只换数据源与文案。
  *
  * 旧页 src/features/settings/update/index.tsx 的一张 Card 对应这一张 Frame。
  * 卡头右侧的「检查更新」照 user-groups-panel 的卡头动作位；下载按钮进
@@ -183,7 +182,7 @@ export function UpdateSettings({
             {t("settings.update.title")}
           </FrameTitle>
         </div>
-        {/* template standard: 32px controls */}
+        {/* app standard: 32px controls */}
         <Button
           variant="outline"
           size="default"

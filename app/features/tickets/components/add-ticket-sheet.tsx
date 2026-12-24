@@ -3,12 +3,9 @@
 /**
  * New ticket.
  *
- * Not from a block: `kanban-board-6` ships its "Ticket", "Add ticket" and
- * per-column add buttons with no handler at all, and this template does not
- * ship a control that does nothing. The shell, the field pattern and the
- * action bar are this template's own standards, the same ones the Contacts,
- * Escalation Queue and Team sheets already use — so nothing here is invented,
- * it is the house sheet with a ticket's fields in it.
+ * The shell, the field pattern and the action bar are this app's own standards,
+ * the same ones the Team sheets use: the house sheet with a ticket's fields in
+ * it.
  */
 
 import { useRef, useState, type FormEvent } from "react"
@@ -97,7 +94,7 @@ export function AddTicketSheet({
   /**
    * 新建后不再手工把卡片塞进看板。
    *
-   * 模板是本地 state，创建即插入。真实工单的编号、SLA、自动指派都是后端算的，
+   * 工单的编号、SLA、自动指派都是后端算的，
    * 本地拼一张出来必然跟服务端不一致，下一次刷新又跳一下。这里交给
    * invalidateQueries 重新拉，看板显示的永远是后端的那一份。
    *

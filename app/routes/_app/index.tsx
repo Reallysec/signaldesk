@@ -65,11 +65,10 @@ export const Route = createFileRoute("/_app/")({
 /**
  * The Dashboard, which is `/`.
  *
- * The wrapper carries `@container`, which is what the ported blocks' `@4xl:`
- * and `@5xl:` variants resolve against. Without it every grid stays at one
- * column however wide the viewport is, because a container query with no
- * container never matches. Both blocks ship this wrapper on their own page, so
- * it is restored here rather than invented.
+ * The wrapper carries `@container`, which is what the cards' `@4xl:` and
+ * `@5xl:` variants resolve against. Without it every grid stays at one column
+ * however wide the viewport is, because a container query with no container
+ * never matches.
  */
 function DashboardPage() {
   const { t } = useLanguage()
@@ -123,11 +122,10 @@ function DashboardPage() {
           <MetricTrendChart days={days} initialStats={stats} initialTrends={trends} />
         </div>
       </section>
-      {/* 模板这一层只有一块表，就是升级队列，这里保持一致。
+      {/* 这一层只有一块表，就是升级队列。
           用的是工单页那张 DataGrid，只把「未结案且 SLA 违约」锁成固定条件，
           排序、筛选、行选中、批量操作、列设置、分页全都还在。
-          曾经在它下面另加过一块「最近工单」，那是模板没有的第二块表，
-          按时间倒序回答的问题跟这块重复，删掉。 */}
+          曾经在它下面另加过一块「最近工单」，按时间倒序回答的问题跟这块重复，删掉。 */}
       <section aria-label={t("dashboard.escalationQueue")}>
         <TicketTable
           baseParams={ESCALATION_QUEUE_PARAMS}

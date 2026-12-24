@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Ported from app/features/exceptions/components/exception-columns.tsx
-// (ReUI dashboard-1, file `components/exception-columns.tsx`).
-// Edits:
+//
 //   1. Rows are `Approval` from GET /api/approvals; every cell reads a real
 //      field. Column set: select, title (+ type badge subline), resource,
 //      requester (+ time subline), step progress, status, row menu.
-//   2. The row menu keeps View details and Copy (the approval id); Edit and
-//      Escalate are gone because the backend has no update endpoint and an
-//      approval is decided from its detail sheet, not the row.
+//   2. The row menu is View details and Copy (the approval id); there is no
+//      Edit because the backend has no update endpoint and an approval is
+//      decided from its detail sheet, not the row.
 //   3. Copy is read by the caller's `t`: column definitions are not components
 //      and cannot reach the language context, same as ticket-columns.tsx.
-//   Layout, class strings, sizes and the pinned `actions` column are the
-//   block's own.
 import {
   CopyIcon,
   EyeIcon,

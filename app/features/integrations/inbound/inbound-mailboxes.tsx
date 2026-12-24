@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (webhook-endpoints.tsx), third use.
- * Preview: https://reui.io/preview/base/settings-8
- *
- * Same port as webhooks/webhook-endpoints.tsx and email/email-channels.tsx;
- * the row components (EndpointRow / menu / status / alert dot) are shared
- * from ../components. What differs here:
+ * Same layout as webhooks/webhook-endpoints.tsx and email/email-channels.tsx;
+ * the row components (EndpointRow / menu / status / alert dot) are shared from
+ * ../components. What differs here:
  *
  *   - Rows are GET /api/inbound-mailboxes. Status badge folds `enabled` with
  *     `lastError` (enabled + lastError = failing); the alert dot carries the
@@ -17,7 +14,7 @@
  *     recent log / delete. Poll is disabled while the mailbox is off (the
  *     backend returns 400).
  *   - 403 (non OPS_ADMIN) renders the old page's "只有平台管理员可以配置
- *     收件邮箱" in the template's Alert instead of the list.
+ *     收件邮箱" in an Alert instead of the list.
  *   - The old page's attachment note sits in the first panel like the email
  *     page's explanation card.
  */
@@ -285,7 +282,7 @@ export function InboundMailboxes({ initialData }: { initialData?: InboundMailbox
         </div>
 
         {forbidden ? null : (
-          // template standard: block ships size="sm" (28px), this template's default is 32px
+          // app standard: controls are 32px (size="default")
           <Button
             size="default"
             onClick={() => {

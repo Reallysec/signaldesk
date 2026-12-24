@@ -1,28 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `form-8`.
- * Source: https://reui.io/r/base-nova/form-8.json (components/api-keys-management.tsx)
- * Preview: https://reui.io/preview/base/form-8
+ * The API key page body: QuickCopyPanel -> SectionFrame of key rows ->
+ * dismissable security Alert, plus the create / revoke dialogs. Data is GET
+ * /api/api-keys through ./api.ts.
  *
- * Structure, row order, class strings and control mix are the block's:
- * QuickCopyPanel -> SectionFrame of key rows -> dismissable security Alert,
- * plus the create / revoke dialogs. What changed:
- *
- *   - `"use client"` stripped; `IconPlaceholder` replaced by the lucide icons
- *     it named; the block's seed `INITIAL_API_KEYS` replaced by GET
- *     /api/api-keys through ./api.ts.
- *   - The block's own h2 page header is gone: the page header and tab bar
- *     live on the /integrations layout route. Its "{n} keys" counter and
- *     Create button moved into the SectionFrame header action slot.
- *   - Reveal / rotate handlers are gone (no plaintext, no rotate endpoint);
- *     rows get edit / revoke / delete instead. Revoke is POST /:id/revoke and
- *     keeps the row (status REVOKED); delete is DELETE with the template's
+ *   - No h2 page header here: the page header and tab bar live on the
+ *     /integrations layout route. The "{n} keys" counter and Create button sit
+ *     in the SectionFrame header action slot.
+ *   - Rows get edit / revoke / delete; there is no reveal or rotate (no
+ *     plaintext, no rotate endpoint). Revoke is POST /:id/revoke and
+ *     keeps the row (status REVOKED); delete is DELETE with the shared
  *     DeleteConfirm (settings-dialogs.tsx).
  *   - After POST the plaintext is shown once in IssuedKeyDialog (old page).
- *   - 402 / 403 render the template's Alert instead of the list.
- *   - Toasts are the block's showApiToast composition, copy translated.
- *   - Named control-size standards: `size="sm"` -> default.
+ *   - 402 / 403 render an Alert instead of the list.
  */
 
 import { useMemo, useState, type ReactNode } from "react"
@@ -240,7 +231,7 @@ export function ApiKeysManagement({ initialData }: { initialData?: ApiKeysResult
               <span className="text-muted-foreground text-sm">
                 {t("apiKey.count", String(apiKeys.length))}
               </span>
-              {/* template standard: 32px controls (block ships size="sm") */}
+              {/* app standard: 32px controls */}
               <Button type="button" variant="outline" size="default" onClick={openCreate}>
                 <PlusIcon data-icon="inline-start" aria-hidden="true" />
                 {t("apiKey.create")}

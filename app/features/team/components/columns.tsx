@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-users-1`.
- * Source: https://reui.io/r/base-nova/solution-users-1.json (components/columns.tsx)
- * Preview: https://reui.io/preview/base/solution-users-1
- *
- * Relocated from staging into this feature folder.
- * `"use client"` stripped: components.json sets `rsc: false`.
- *
- * 数据换成 GET /api/users 之后列的变化（字段对应表见 data.tsx 头部）：
- *   Title  -> 用户名；Access 与 Seat 两列删掉，后端没有对应字段；
- *   Teams  -> 分组；Open Tickets -> 在手 / 上限；Auth -> 密码登录 + 是否开 TOTP；
- *   Last Active -> 最后登录。
- * 每列的骨架、宽度、`meta.headerTitle` 都是模板的，只换了取值。
+ * 人员网格的列定义，数据是 GET /api/users（字段对应表见 data.tsx 头部）：
+ *   用户名；分组；在手 / 上限；密码登录 + 是否开 TOTP；最后登录。
+ *   没有 Access 与 Seat：后端没有对应字段。
  * 列头文案从 `t` 取，跟工单表一样把 t 传进工厂函数。
  */
 
@@ -126,7 +117,7 @@ const roleConfig: Record<
   UserRole,
   { variant: React.ComponentProps<typeof Badge>["variant"] }
 > = {
-  // 模板：Owner 主色、Admin 信息色、其余描边。这里管理员两级对应前两档
+  // 管理员两级用主色与信息色，其余描边
   OPS_ADMIN: { variant: "primary-outline" },
   SOC_MANAGER: { variant: "info-outline" },
   L3_EXPERT: { variant: "warning-outline" },
@@ -372,8 +363,7 @@ export function createMemberColumns({
       enableResizing: false,
       enableHiding: false,
       meta: {
-        // template standard: first column edge padding, the same pair the
-        // Contacts grid carries.
+        // app standard: first column edge padding.
         headerClassName: "ps-(--frame-panel-header-px)",
         cellClassName: "ps-(--frame-panel-px)",
         skeleton: <Skeleton className="size-4 rounded-full" />,
@@ -585,9 +575,9 @@ export function createMemberColumns({
     {
       id: "actions",
       header: "",
-      // template standard: the actions column wraps its content in a
-      // `flex justify-end` div so the trigger sits on the grid's trailing
-      // edge. Never `text-right` (physical, breaks RTL).
+      // app standard: the actions column wraps its content in a `flex
+      // justify-end` div so the trigger sits on the grid's trailing edge. Never
+      // `text-right` (physical, breaks RTL).
       cell: ({ row }) => (
         <div className="flex justify-end">
           <ActionsCell

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `dialog-5` (template-library-dialog.tsx).
- * Preview: https://reui.io/preview/base/dialog-5
- *
  * 「从模板新建」对话框：左侧分类栏、搜索、可选模板卡片、底部动作条。
- * 相对 block 改了什么：
  *   - 触发按钮不在这里：open 受控，由列表卡头的按钮打开。
  *   - 模板来自 ./data 的内置 TEMPLATES；搜索匹配标题 / 描述 / 标签。
  *   - 底部次按钮「空白新建」、主按钮「用此模板」都回调给面板，由它关对话框、开抽屉。

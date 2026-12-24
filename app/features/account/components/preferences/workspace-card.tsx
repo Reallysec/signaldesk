@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
  * 个人设置 → 偏好设置 → 工作区。
- * 原是模板 settings-3 通用页里的「坐席工作区」四个演示开关，2026-09-15 搬到这儿并接真实存储
+ * 原是通用设置页里的「坐席工作区」四个演示开关，2026-09-15 搬到这儿并接真实存储
  * （User.preferences.workspace）。紧凑模式没做（要给 DataGrid 加密度变体），先不列。
  *
  *  - keyboardShortcuts  ⌘K 搜索、⌘P / ⇧⌘Q 用户菜单快捷键的总开关（useWorkspacePrefs）

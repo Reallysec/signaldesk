@@ -112,9 +112,9 @@ const SLA_STATE_CLASSNAME: Record<SupportSlaState, string> = {
   watch:
     "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/10 dark:text-amber-300",
   risk: "border-red-300 bg-red-50 text-red-700 dark:border-red-400/35 dark:bg-red-400/10 dark:text-red-300",
-  // Green, not the block's grey. A paused SLA is the clock STOPPED while the
-  // customer thinks — nothing is at risk and nobody has to act — so it reads
-  // as good news, the same tone as a met SLA. Design decision.
+  // Green, not grey. A paused SLA is the clock STOPPED while the customer
+  // thinks — nothing is at risk and nobody has to act — so it reads as good
+  // news, the same tone as a met SLA. Design decision.
   paused:
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/10 dark:text-emerald-300",
   cleared:
@@ -143,10 +143,9 @@ const COLUMN_CARD_CLASSNAME =
 const COLUMN_ICON_CLASSNAME =
   "flex size-4 shrink-0 items-center justify-center leading-none [&>svg]:block [&>svg]:size-4"
 
-// `font-medium`, not the block's `font-semibold`. On the owner's direction:
-// a card carries one subject and nothing competes with it, so 600 was heavier
-// than the line needed. The column headings keep 600 — they are the level
-// above these.
+// `font-medium`, not `font-semibold`. On the owner's direction: a card carries
+// one subject and nothing competes with it, so 600 was heavier than the line
+// needed. The column headings keep 600 — they are the level above these.
 const TICKET_TITLE_CLASSNAME =
   "line-clamp-2 w-auto text-sm leading-5 font-medium"
 
@@ -187,12 +186,12 @@ function BoardScrollArea({ children }: { children: ReactNode }) {
 }
 
 /**
- * What is left of the block's toolbar.
+ * The board's toolbar.
  *
- * The block put the board title and a primary "Ticket" button here. Both moved
- * into the shared `PageHeader`, on the owner's direction that every page opens
- * with the same band and carries exactly one primary button. Filters stays: it
- * is a secondary control and belongs beside the board it filters.
+ * The board title and the primary button are in the shared `PageHeader`, on the
+ * owner's direction that every page opens with the same band and carries
+ * exactly one primary button. Filters stays here: it is a secondary control and
+ * belongs beside the board it filters.
  */
 function BoardToolbar({
   priority,
@@ -222,13 +221,13 @@ function BoardToolbar({
           <DropdownMenuItem onClick={() => onPriorityChange("all")}>
             {t("tickets.allPriority")}
           </DropdownMenuItem>
-          {/* The same `PriorityBadge` the cards wear, not the bare label the
-              block ships here. Design decision. A priority is a
-              closed set with a colour per value, and the board shows it as a
-              dotted pill on every card — a menu that prints "Urgent" in plain
-              text makes the reader match a word to a colour they can see two
-              inches away. Mirroring the sibling is also the standard: the
-              component already exists in this file and needed no new shape. */}
+          {/* The same `PriorityBadge` the cards wear, not a bare label. Design
+              decision. A priority is a closed set with a colour per value, and
+              the board shows it as a dotted pill on every card — a menu that
+              prints "Urgent" in plain text makes the reader match a word to a
+              colour they can see two inches away. Mirroring the sibling is also
+              the standard: the component already exists in this file and needed
+              no new shape. */}
           {(["urgent", "high", "normal", "low"] as SupportPriority[]).map(
             (value) => (
               <DropdownMenuItem
@@ -248,8 +247,7 @@ function BoardToolbar({
 function PriorityBadge({ priority }: { priority: SupportPriority }) {
   const { t } = useLanguage()
   return (
-    /* template standard: every Badge is size="default" (h-5) — the block
-       ships this priority pill at size="sm" */
+    /* app standard: every Badge is size="default" (h-5) */
     <Badge variant="outline" size="default">
       <span
         className={cn(
@@ -309,7 +307,7 @@ function AssigneeLine({ assignee }: { assignee: SupportAssignee }) {
   )
 }
 
-/** 模板是 "requester at company"；这里 requester 是客户名、company 是分类，都可能为空 */
+/** "requester at company"：requester 是客户名、company 是分类，都可能为空 */
 function CustomerLine({ ticket }: { ticket: SupportTicket }) {
   const text = [ticket.requester, ticket.company].filter(Boolean).join(" · ")
   if (!text) return null
@@ -631,7 +629,7 @@ export function TicketBoard({
 
   /**
    * 优先级筛选在渲染期做，不进 state：筛掉的卡片仍然在数据里，清掉筛选就回来，
-   * 拖动也只会重排看得见的那些。这条是模板原本的规矩，接真实数据后照旧。
+   * 拖动也只会重排看得见的那些。
    */
   const visibleByColumn = useMemo(() => {
     const next: Record<string, SupportTicket[]> = {}
@@ -736,9 +734,9 @@ export function TicketBoard({
   const columnEntries = Object.entries(visibleByColumn)
   const columnIds = columnEntries.map(([columnId]) => columnId)
 
-  // `w-full min-w-0`, not the block's `mx-auto max-w-[1280px]`: on the
-  // owner's direction the board fills the content column like every other
-  // page, which caps width at the shell rather than per page.
+  // `w-full min-w-0`, not `mx-auto max-w-[1280px]`: on the owner's direction
+  // the board fills the content column like every other page, which caps width
+  // at the shell rather than per page.
   //
   // `min-w-0` is what makes that safe. A flex item defaults to
   // `min-width: auto`, so the board stretched this section past the content
@@ -864,7 +862,7 @@ export function TicketBoard({
 /**
  * 页头下面那条通知带。
  *
- * 用模板的 Card 尺度而不是另造一个 Alert：这一页上所有成块的东西都是 Card，
+ * 用 Card 尺度而不是另造一个 Alert：这一页上所有成块的东西都是 Card，
  * 通知带长得不一样只会让人以为它是别的什么控件。
  */
 function BoardNotice({

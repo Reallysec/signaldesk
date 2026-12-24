@@ -1,23 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-agents-3`.
- * Source: https://reui.io/r/base-nova/solution-agents-3.json (components/run-facts.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-3
+ * 工单属性：a `Frame stacked spacing="sm"` whose panel is a stack of
+ * `EditableDetailRow`s separated by `Separator`, each row editing in place with
+ * a Select / Input and saving on the check button.
  *
- * The block's Run Settings: a `Frame stacked spacing="sm"` whose panel is a
- * stack of `EditableDetailRow`s separated by `Separator`, each row editing in
- * place with a Select / Input and saving on the check button. Classes and the
- * draft / editing / saving row model are the block's.
- *
- * 数据换成工单属性，旧页「编辑」「指派」两个弹窗就是这几行：
- *   Status        -> 状态（只列状态机允许的目标，走 PATCH /status）
- *   Priority      -> 优先级
- *   Owners        -> 处理人（单选，可清空为未分配）
- *   Retry Policy  -> 分类（文本）
- *   Max Retries / On Failure -> 删，没有对应字段
- *   Started / Last Activity -> 层级、来源、SLA、客户、创建人、创建于、更新于（只读）
- * 保存走真实 mutation，block 里那个 1.8 秒的 setTimeout 模拟自然不要了。
+ * 旧页「编辑」「指派」两个弹窗就是这几行：
+ *   状态（只列状态机允许的目标，走 PATCH /status）、优先级、处理人（单选，可清空
+ *   为未分配）、分类（文本）；层级、来源、SLA、客户、创建人、创建于、更新于只读。
+ * 保存走真实 mutation。
  */
 
 import { useState, type FormEvent, type ReactNode } from "react"

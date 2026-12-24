@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Ported from app/features/exceptions/components/data.tsx (ReUI dashboard-1).
-// Edits:
-//   1. The seed rows are gone: rows come from GET /api/approvals (../api.ts).
+//
+//   1. Rows come from GET /api/approvals (../api.ts).
 //   2. The badge maps are keyed by the backend's ApprovalType / ApprovalStatus /
-//      StepStatus enums instead of the block's SLA states; status badges stay
-//      `*-outline` per the template standard.
+//      StepStatus enums; status badges are `*-outline`, the app standard.
 //   3. Label keys map every enum to the approval.* dictionary the old page used.
 import { type BadgeProps } from "@/components/reui/badge"
 

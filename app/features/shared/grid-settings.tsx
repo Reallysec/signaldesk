@@ -1,45 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/data-grid-columns-2.json - file
-// `components/data-grid-view.tsx`, preview
-// https://reui.io/preview/data-grid-columns-2
 //
-// The block's toolbar Settings popover, lifted out of a single grid so both
-// data grids in this template mount one control instead of two copies of it.
-// Edits:
-//   1. `"use client"` stripped (`rsc: false`) and both IconPlaceholder calls
-//      resolved to the lucide icons their own `lucide` prop names:
-//      Settings2Icon on the trigger, CheckIcon on an active chip. Their
-//      `size-4` / `size-3.5` classes are the block's own and are kept.
-//   2. Popover shell, the "Table" group, its three rows, the negative-margin
-//      FieldSeparator and the "Display properties" chip row are taken
-//      verbatim. Nothing was dropped, nothing was added, nothing restyled.
-//   3. The chips are derived from the table, not from the block's demo list
-//      (Tags / Path / Score / Assigned / Completion). `getAllColumns()
+// The toolbar Settings popover, lifted out of a single grid so every data grid
+// in this app mounts one control instead of its own copy of it.
+//   1. The chips are derived from the table: `getAllColumns()
 //      .filter(getCanHide)` yields the host grid's hideable columns and
 //      `getColumnHeaderLabel` yields their real headers. Derived rather than
 //      hand listed so a new column can never leave a chip behind.
-//   4. Visibility is read and written straight through the column API
+//   2. Visibility is read and written straight through the column API
 //      (`getIsVisible` / `toggleVisibility`), which lands in the host grid's
-//      `onColumnVisibilityChange`. The block keeps a second
-//      `visibleProperties` record and no change handler, which works there
-//      only because that block has no other visibility surface. Both grids
-//      here have a second one, the per column header menu, and a second
-//      source of truth would make the two fight.
-//   5. Density, Resizable columns and Movable columns are the block's own
-//      local state there. Here they are lifted to props, because the host
-//      grid has to feed the same values into `tableLayout` and, for density,
-//      into its own row height class.
-//   6. The Density `SelectTrigger` ships at the default 32px instead of the
-//      block's `size="sm"` (28px). template standard: 32px controls, which is
-//      what every other Select in `src/features` already is. The two Switches
-//      keep the block's `size="sm"`, which the Reports scorecard in this
-//      template already ships.
-//   7. Added `id` / `htmlFor` pairs on the three Table rows, prefixed per host
+//      `onColumnVisibilityChange`. The grids have a second visibility surface,
+//      the per column header menu, and a second source of truth would make the
+//      two fight.
+//   3. Density, Resizable columns and Movable columns are props, because the
+//      host grid has to feed the same values into `tableLayout` and, for
+//      density, into its own row height class.
+//   4. The Density `SelectTrigger` is the default 32px, which is what every
+//      other Select in the app already is. The two Switches are `size="sm"`,
+//      like the Reports scorecard's.
+//   5. `id` / `htmlFor` pairs on the three Table rows, prefixed per host
 //      grid so two grids can never collide, and `aria-pressed` on the chips.
-//      No visual change: without them the block's FieldLabels are labels
-//      attached to nothing, so clicking the word "Density" does not open the
-//      select.
+//      Without them the FieldLabels are labels attached to nothing, so clicking
+//      the word "Density" does not open the select.
 import { CheckIcon, Settings2Icon } from "lucide-react"
 import {
   getColumnHeaderLabel,
@@ -106,7 +88,7 @@ export function GridSettings<TData extends object>({
         : t("grid.densityComfortable"),
   }))
   // The host grid's own hideable columns, in column order, with the headers
-  // the grid already shows. Never the block's demo labels.
+  // the grid already shows.
   const hideableColumns = table
     .getAllColumns()
     .filter((column) => column.getCanHide())
@@ -145,9 +127,8 @@ export function GridSettings<TData extends object>({
                   }
                   items={densityOptions}
                 >
-                  {/* template standard: 32px controls. The block ships this
-                      trigger at `size="sm"`, which is 28px under base-nova and
-                      the only 28px control these toolbars would have had. */}
+                  {/* app standard: 32px controls. `size="sm"` is 28px and would
+                      be the only 28px control in these toolbars. */}
                   <SelectTrigger
                     id={`${idPrefix}-density`}
                     className="w-[132px] shrink-0"

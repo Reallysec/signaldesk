@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 看板的视图模型：真实工单到模板卡片的映射。
+ * 看板的视图模型：真实工单到看板卡片的映射。
  *
- * 模板那块看板的分栏是六个演示阶段（New / Needs Reply / Escalated / Waiting
- * Customer / SLA Risk / Resolved），SignalDesk 的工单状态是七个，且有一张状态机
- * 管着谁能跳到谁。分栏必须是真实状态，否则拖动就没有对应的后端动作。
- *
- * 图标、配色、描述位沿用模板，重新配给七个状态。
- * 卡片、分栏、拖拽、抽屉全部还是模板的组件，这里只换数据。
+ * SignalDesk 的工单状态是七个，且有一张状态机管着谁能跳到谁。
+ * 分栏必须是真实状态，否则拖动就没有对应的后端动作。
  *
  * 人工建单永远落在 NEW（见 POST /api/tickets 的 status: 'NEW'）。
  * 只有这一列提供新建入口，其它列的加号会让人以为单子建在当前状态里。
  *
- * SLA Risk 在模板里是一个分栏，这里不是。SLA 是否临期是工单的派生属性而不是状态，
- * 一张 IN_PROGRESS 的工单可以同时 SLA 告急。它落在卡片的 SLA 徽章上，模板卡片
- * 本来就有 slaState 与 slaTimer 两个字段接它。
+ * 没有 SLA Risk 这一栏。SLA 是否临期是工单的派生属性而不是状态，
+ * 一张 IN_PROGRESS 的工单可以同时 SLA 告急。它落在卡片的 SLA 徽章上，
+ * 由 slaState 与 slaTimer 两个字段承接。
  */
 import {
   CircleCheckIcon,
@@ -107,8 +103,8 @@ export const STATUS_COLUMNS: {
 /**
  * P1..P4 到卡片优先级词汇的映射。
  *
- * 模板卡片的四档 urgent / high / normal / low 各有一套徽章配色，跟 P1..P4 是
- * 一一对应的四档，直接对上即可，不必为此改卡片。
+ * 卡片的四档 urgent / high / normal / low 各有一套徽章配色，跟 P1..P4 是
+ * 一一对应的四档，直接对上即可。
  */
 const PRIORITY_BY_LEVEL: Record<TicketPriority, SupportPriority> = {
   P1: "urgent",
@@ -117,7 +113,7 @@ const PRIORITY_BY_LEVEL: Record<TicketPriority, SupportPriority> = {
   P4: "low",
 }
 
-/** 后端来源枚举到模板卡片来源词汇。SIEM 与 API 都是机器来的，归到 incident */
+/** 后端来源枚举到卡片来源词汇。SIEM 与 API 都是机器来的，归到 incident */
 const SOURCE_MAP: Record<string, SupportTicketSource> = {
   SIEM: "incident",
   API: "incident",
@@ -130,7 +126,7 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/** 把毫秒差写成模板卡片那种紧凑写法：3h 40m / 48m / 2d 4h */
+/** 把毫秒差写成紧凑写法：3h 40m / 48m / 2d 4h */
 function formatDuration(ms: number): string {
   const abs = Math.abs(ms)
   if (abs >= DAY) {
@@ -181,11 +177,10 @@ function slaStateOf(ticket: Ticket, now: number | null): {
 }
 
 /**
- * 真实工单转成模板卡片的视图模型。
+ * 真实工单转成看板卡片的视图模型。
  *
- * why 保留模板的 SupportTicket 形状而不是让卡片直接吃 Ticket：卡片、拖拽层、
- * 抽屉是模板原样的组件，换掉它们的入参就等于改模板组件。多一层映射，模板那侧
- * 一行不用动，将来上游更新也还能 diff。
+ * why 用 SupportTicket 形状而不是让卡片直接吃 Ticket：卡片、拖拽层、抽屉都按
+ * 这个形状取值，多一层映射，后端字段变了只改这里，那几个组件一行不用动。
  *
  * `now` 由调用方从 state 传进来，这里不调 Date.now()：渲染期取当前时间会让 SSR
  * 与水合那次算出不同的文本（跨分钟边界、1h/4h 档位），React 19 会整棵看板重渲；
@@ -200,8 +195,7 @@ export function toBoardTicket(ticket: Ticket, now: number | null): SupportTicket
     requester: ticket.customerName ?? "",
     company: ticket.category ?? "",
     queue: ticket.assignmentGroup ?? ticket.category ?? "",
-    // 模板卡片的 plan 是客户订阅档位，SignalDesk 没有这个维度。放工单级别
-    // （L1/L2/L3），它在卡片上占的是同一个位置：一枚说明这张工单分量的徽章。
+    // 卡片的 plan 位放工单级别（L1/L2/L3）：一枚说明这张工单分量的徽章。
     plan: (ticket.currentLevel ?? "Starter") as SupportTicket["plan"],
     priority: PRIORITY_BY_LEVEL[ticket.priority] ?? "normal",
     slaTimer: timer,

@@ -1,46 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/sidebar-news.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. The card now opens an internal route instead of an external page. The
-//      block did `window.open(href, "_blank")` on the card and rendered
-//      `<a href target="_blank">` for "Read more", which was right for the
-//      vendor changelog it shipped and wrong for the desk announcements that
-//      replaced it: an in-app route must not open in a new tab. The card
-//      navigates through the router, and "Read more" is a TanStack `Link`
-//      carrying `search={true}` so the header's product switcher survives the
-//      jump, exactly as every row in nav-main.tsx does.
-//   3. The media block renders an `<img>` again, but pointed at artwork this
-//      template ships itself: hand written SVG under public/news/, one file
-//      per announcement, drawn on the tokens in src/styles.css. The block
-//      hotlinked a photo from images.unsplash.com, which this template
-//      forbids; an interim gradient wash behind the destination's sidebar
-//      icon stood in until the artwork existed, and both the wash and the
-//      icon are gone now that an opaque image covers the box. The `<img>` is
-//      the block's own, restored character for character, `object-center`
-//      and `draggable={false}` included, plus explicit `width`/`height` (the
-//      artwork's real 640x360) so the browser reserves the box before the file
-//      lands. Without them the media box collapsed until decode and the whole
-//      stack — and the account card pinned under it — jumped on every load.
-//      Only the prop it reads is renamed
-//      from `image` to `artwork`. (That `draggable={false}` is load bearing:
-//      the card is dismissed by a pointer drag, and the browser's native
-//      image drag would otherwise start first and swallow it.) The wrapper,
-//      its aspect ratio, its border and its radius are untouched, which is
-//      what keeps the invisible spacer card the same height as a real one.
-//   4. Dismissal keys off the article `id`, not its link. A card with no link
+//
+//   1. The card opens an internal route, and an in-app route must not open in
+//      a new tab. The card navigates through the router, and "Read more" is a
+//      TanStack `Link` carrying `search={true}` so the header's switcher
+//      survives the jump, exactly as every row in nav-main.tsx does.
+//   2. `draggable={false}` is load bearing: the card is dismissed by a pointer
+//      drag, and the browser's native image drag would otherwise start first
+//      and swallow it. The media box keeps a fixed aspect ratio, which is what
+//      keeps the invisible spacer card the same height as a real one and stops
+//      the stack — and the account card pinned under it — jumping on load.
+//   3. Dismissal keys off the article `id`, not its link. A card with no link
 //      has no href to remember, and an index key would re-key the whole stack
 //      on every dismissal.
-//   Nothing else is changed: no className, no structure, no layout.
-//   5. SignalDesk: the cards are site announcements (GET /api/announcements,
-//      mapped in app-sidebar.tsx). An announcement has no artwork, so the
-//      media box keeps its place and aspect and shows the level's icon in a
-//      `TileIcon` (INFO / WARNING / CRITICAL, the same three icons the
-//      announcements grid uses) centred where the picture was. Read more,
-//      Dismiss and the caught-up line go through t().
+//   4. The cards are site announcements (GET /api/announcements, mapped in
+//      app-sidebar.tsx). An announcement has no artwork, so the media box
+//      shows the level's icon in a `TileIcon` (INFO / WARNING / CRITICAL, the
+//      same three icons the announcements grid uses) centred where a picture
+//      would be. Read more, Dismiss and the caught-up line go through t().
 import {
   useEffect,
   useRef,
@@ -242,10 +219,9 @@ function NewsCard({
         >
           <div className="min-h-0">
             <div className="flex items-center justify-between pt-3 text-xs">
-              {/* The block wrote `href={href ?? "#"}`, so a card with no link
-                  still rendered "Read more" pointing at nothing — the one dead
-                  link left in the app. A card without a link now renders no
-                  link, and the Dismiss button keeps its place on the right. */}
+              {/* A card without a link renders no link rather than a "Read more"
+                     pointing at nothing, and the Dismiss button keeps its place on the
+                     right. */}
               {to ? (
                 <Link
                   to={to}
@@ -297,13 +273,12 @@ export function SidebarNews({ articles }: { articles: NewsArticle[] }) {
 
   return (
     <div
-      // `px-2`, not the block's `px-3`. Measured against the sidebar's left
-      // edge: this wrapper sits inside `SidebarContent`, which already applies
-      // `px-2` (8px), so `px-3` landed the news card at 20px. The user card
-      // below it lives in `SidebarFooter` — outside `SidebarContent`, so its
-      // own `px-4` puts it at 16px. Two cards in one column, 4px apart.
-      // 8px here + SidebarContent's 8px = the same 16px. Design decision,
-      // 2026-08-19.
+      // `px-2`, not `px-3`. Measured against the sidebar's left edge: this
+      // wrapper sits inside `SidebarContent`, which already applies `px-2`
+      // (8px), so `px-3` landed the news card at 20px. The user card below it
+      // lives in `SidebarFooter` — outside `SidebarContent`, so its own `px-4`
+      // puts it at 16px. Two cards in one column, 4px apart. 8px here +
+      // SidebarContent's 8px = the same 16px. Design decision, 2026-08-19.
       className="group px-2 in-data-[state=collapsed]:hidden"
       data-active={cardCount !== 0}
     >

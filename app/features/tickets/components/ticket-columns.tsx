@@ -3,14 +3,12 @@
 /**
  * 工单表格的列定义。
  *
- * 写法完全照 Escalation Queue（features/exceptions/components/exception-columns.tsx）
- * 与 Contacts（features/contacts/components/columns.tsx）那两份：DataGridColumnHeader
- * 做表头与排序、DataGridTableRowSelect 做选择列、meta.skeleton 给骨架屏、
- * meta.headerTitle 供 Settings 弹层的显示列开关读取。
+ * DataGridColumnHeader 做表头与排序、DataGridTableRowSelect 做选择列、
+ * meta.skeleton 给骨架屏、meta.headerTitle 供 Settings 弹层的显示列开关读取。
  *
- * 徽章配色沿用模板既有的 Badge variant 体系，不自选颜色：
- * 状态是「一个短闭集 + 需要一眼分辨」，跟 Escalation Queue 的 SLA 列同类，用 *-outline；
- * 优先级跟那张表的 Handling 列同类（一档一色的处置级别），用 *-light。
+ * 徽章配色沿用既有的 Badge variant 体系，不自选颜色：
+ * 状态是「一个短闭集 + 需要一眼分辨」，用 *-outline；
+ * 优先级是一档一色的处置级别，用 *-light。
  */
 
 import { memo } from "react"
@@ -264,7 +262,7 @@ export function createTicketColumns({
       enableHiding: false,
       size: 40,
       meta: {
-        // 模板标准：首列贴齐面板内边距，跟卡片标题、工具栏、分页在同一条竖线上
+        // 界面标准：首列贴齐面板内边距，跟卡片标题、工具栏、分页在同一条竖线上
         headerClassName: "ps-(--frame-panel-header-px)",
         cellClassName: "ps-(--frame-panel-px)",
         skeleton: <Skeleton className="size-4 rounded-full" />,

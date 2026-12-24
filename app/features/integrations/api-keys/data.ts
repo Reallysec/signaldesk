@@ -3,8 +3,7 @@
 /**
  * API Key 子页的静态表：状态徽章、接入示例片段。
  *
- * 接入示例对应 ReUI form-8 的 API_STACK_OPTIONS（按框架切 .env 片段），这里换成
- * 按端点切 curl 片段：端点与鉴权头读自 server/routes/open.ts（Authorization:
+ * 接入示例按端点切 curl 片段：端点与鉴权头读自 server/routes/open.ts（Authorization:
  * Bearer）与 server/routes/alerts.ts 的 webhookRoutes。
  *
  * 片段里的 {host} 与 {title} 由 quick-copy-panel 渲染时替换：主机取当前站点（挂载后，
@@ -79,7 +78,7 @@ export const API_EXAMPLES: ApiExample[] = [
   },
 ]
 
-// template standard: status badges are `*-outline`
+// app standard: status badges are `*-outline`
 export const STATUS_BADGE_VARIANTS: Record<ApiKeyStatus, BadgeProps["variant"]> = {
   ACTIVE: "success-outline",
   EXPIRED: "warning-outline",

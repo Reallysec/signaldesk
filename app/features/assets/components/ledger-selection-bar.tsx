@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/ledger-selection-bar.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 批量选择条。
  *
- * 改了什么：
- *   1. block 的 Adjust / Transfer / Create PO 三个动作换成一个「删除」：后端只有
- *      单条 DELETE /api/assets/:id，批量删除在网格里逐条打。
- *   2. `size="sm"` 改 `default`（本模板 32px）；IconPlaceholder 换 lucide 直引。
+ *   1. 只有「删除」一个动作：后端只有单条 DELETE /api/assets/:id，批量删除在
+ *      网格里逐条打。
+ *   2. 按钮用 `default`（全站控件 32px）。
  *   3. 文案走 useLanguage()。
  */
 import { Trash2Icon } from "lucide-react"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * A mark in an outlined tile — the shape an account wears in this template.
+ * A mark in an outlined tile — the shape an account wears in this app.
  *
  * It existed twice, and the two copies had already drifted: the grid cell
  * (`contacts/components/columns.tsx:364`) carried `justify-center`, the filter
@@ -14,9 +14,9 @@
  * pushed the mark 2px off centre, the same class of defect as the sidebar's
  * bell icon on the same day.
  *
- * Not a Badge and not an Avatar: `Item variant="outline" size="xs"` is what the
- * ported block uses, and its 1px outline is what separates an invented company
- * mark from the page behind it.
+ * Not a Badge and not an Avatar: this is `Item variant="outline" size="xs"`,
+ * and its 1px outline is what separates an invented company mark from the page
+ * behind it.
  */
 
 import { type ReactNode } from "react"

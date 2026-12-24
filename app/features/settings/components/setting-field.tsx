@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-/**
- * Ported from ReUI block `settings-3`.
- * Source: https://reui.io/r/base-nova/settings-3.json (components/setting-field.tsx)
- * Preview: https://reui.io/preview/base/settings-3
- *
- * Relocated verbatim apart from the named Badge-size standard, commented at
- * its line.
- */
 
 import { type ComponentProps, type ReactNode } from "react"
 import { Badge } from "@/components/reui/badge"
@@ -58,8 +50,7 @@ export function SettingField({
             )}
 
             {badge ? (
-              // template standard: every Badge is size="default" (h-5) — the
-              // block ships this one at "sm"
+              // app standard: every Badge is size="default" (h-5)
               <Badge variant={badge.variant} size="default">
                 {badge.label}
               </Badge>

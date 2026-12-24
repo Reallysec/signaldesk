@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react"
 
 /**
- * The one validation pattern every form in this template uses.
+ * The one validation pattern every form in this app uses.
  *
  * The error key IS the control's DOM id. That is what lets `validate()` find
  * the first bad control, scroll it into view and focus it without threading

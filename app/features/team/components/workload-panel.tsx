@@ -4,13 +4,13 @@
  * 人员负载视图。数据来自 GET /api/users/workload，所有汇总数字都是后端算好的，
  * 前端不再算一遍。
  *
- * 外壳全部是模板现成的模块，只换数据源：
+ * 外壳全部是现成的模块，只换数据源：
  *   四张状态灯卡片 -> 仪表盘的 KPI 卡（features/dashboard/ticket-metric-cards）
  *                    同一套 Frame dense + FrameHeader + 大数字 + Separator + 两行说明；
- *   人员明细       -> 人员网格那张 ReUI DataGrid（Frame dense + DataGridScrollArea +
+ *   人员明细       -> 人员网格那张 DataGrid（Frame dense + DataGridScrollArea +
  *                    DataGridPagination），列头、骨架、密度、边距与 members-grid 一致。
  * 团队承载力（在手 / 上限 / 利用率）写在网格的 FrameDescription 里，跟人员网格
- * 头部「共 N 名成员」同一位置。旧页的甜甜圈不是模板模块，不保留。
+ * 头部「共 N 名成员」同一位置。旧页的甜甜圈不保留。
  *
  * 人名链到 /tickets?view=table&assigneeId=<id> 下钻。
  */
@@ -103,7 +103,7 @@ const REASON_KEY: Record<string, string> = {
   OUT_OF_SCHEDULE: "workload.reasonOutOfSchedule",
 }
 
-/** 同 members-grid：Compact 是模板出厂的行高，Comfortable 加余量 */
+/** 同 members-grid：Compact 是默认行高，Comfortable 加余量 */
 const BODY_ROW_CLASS = "[&>td]:h-14"
 
 export function WorkloadView({

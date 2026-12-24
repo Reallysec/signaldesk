@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `kanban-board-8` (kanban-board.tsx).
- * Preview: https://reui.io/preview/base/kanban-board-8
+ * 问题 / 变更看板。
  *
- * 分栏、卡片、拖拽、覆盖层、滚动区都是 block 的；相对 block 改了什么：
- *
- *   - 分栏 = 后端状态枚举（问题五栏 / 变更九栏），不是 block 的六个演示阶段。
- *   - BoardToolbar 的标题与主按钮进了页面的 PageHeader（同工单看板）；Filters /
- *     Windows 两个没有处理器的按钮去掉。
+ *   - 分栏 = 后端状态枚举（问题五栏 / 变更九栏）。
+ *   - 标题与主按钮在页面的 PageHeader（同工单看板）。
  *   - 卡片字段：变更 = 风险徽章 / 变更类型 / 实施窗口（有则显示）/ 申请人 /
  *     授权状态 + 关联工单数；问题 = 优先级徽章 / 根因待查徽章 / 提出人 / 关联工单数。
- *     block 的 Checklist 进度条没有对应字段，footer 位换成授权状态与关联工单数。
  *   - 拖到新列不直接 PATCH：流转要填字段（根因 / 结果说明），所以用 Kanban 的
  *     onMove 模式，落下时打开流转对话框并预填目标状态；取消则什么都不发，卡片
  *     因为 value 是从查询结果派生的，自然留在原栏。非法流转在本地先拦一道。
- *   - 点卡片打开详情抽屉（block 的卡片没有处理器）。
- *   - size="sm" / icon-sm 的按钮改成 default / icon（本模板 32px）。
+ *   - 点卡片打开详情抽屉。
+ *   - 按钮用 default / icon（全站控件 32px）。
  */
 
 import { useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (webhook-endpoints.tsx), second use.
- * Preview: https://reui.io/preview/base/settings-8
- *
- * Same port as webhooks/webhook-endpoints.tsx; what differs here:
+ * Same layout as webhooks/webhook-endpoints.tsx; what differs here:
  *
  *   - Rows are the EMAIL entries of GET /api/configs/channels (the table also
  *     holds IM / webhook channels, which belong to other pages). Status
@@ -235,7 +232,7 @@ export function EmailChannels({ initialData }: { initialData?: ChannelsResult })
         </div>
 
         {forbidden ? null : (
-          // template standard: block ships size="sm" (28px), this template's default is 32px
+          // app standard: controls are 32px (size="default")
           <Button
             size="default"
             onClick={() => {

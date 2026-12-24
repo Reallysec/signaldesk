@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (endpoint-row.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * Structure, row order and class strings are the block's. What changed:
- *
- *   - The row no longer knows the record: Webhook and SMTP pages hand in the
+ *   - The row does not know the record: Webhook and SMTP pages hand in the
  *     icon, name, alerts, status, the subscribed-event badges and the
  *     description lines (URL copy, SMTP host, stats) as props.
  *   - The Switch is the real enabled flag; `busy` disables it while the PATCH

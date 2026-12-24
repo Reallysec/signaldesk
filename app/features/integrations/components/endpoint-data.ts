@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (data.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * The block's demo seed (five fake endpoints) and its "minutes ago" parsers
- * are gone; what stays is the shape: endpoint status, alert tone, the status
- * and alert badge configs. Webhook and SMTP pages share these; each maps its
- * own backend record onto them.
+ * Endpoint status, alert tone, and the status and alert badge configs. Webhook
+ * and SMTP pages share these; each maps its own backend record onto them.
  */
 
 import type { BadgeProps } from "@/components/reui/badge"

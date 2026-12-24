@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-5`.
- * Source: https://reui.io/r/base-nova/profile-5.json (components/data.tsx)
- * Preview: https://reui.io/preview/base/profile-5
+ * The rows of the notification matrix are the events the server really sends.
+ * There are no digest cards: nothing on the server sends a digest.
  *
- * The matrix shape is the block's; the rows are the events the server really
- * sends. The block's digest cards are gone: nothing on the server sends a digest.
- *
- * WHY THIS IS NOT THE /settings PAGE. `@reui/settings-3` there is the
- * WORKSPACE — desk name, portal URL, allowed domains, brand colour, date
- * format. This is one person's own delivery routing, which nothing else in the
- * product carries. The two never name the same setting.
+ * WHY THIS IS NOT THE /settings PAGE. That page is the WORKSPACE — desk name,
+ * portal URL, allowed domains, brand colour, date format. This is one person's
+ * own delivery routing, which nothing else in the product carries. The two
+ * never name the same setting.
  */
 
 import type { ReactNode } from "react"

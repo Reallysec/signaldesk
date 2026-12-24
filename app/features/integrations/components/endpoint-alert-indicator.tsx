@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-/**
- * Ported from ReUI block `settings-8` (endpoint-alert-indicator.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * IconPlaceholder resolved to lucide, Badge at the template's default size.
- * Otherwise verbatim.
- */
 
 import { CircleCheckIcon, CircleXIcon, TriangleAlertIcon } from "lucide-react"
 import { Badge } from "@/components/reui/badge"

@@ -3,11 +3,11 @@
 /**
  * 错误页（404 / 500 / 403 / 401 / 维护态）。
  *
- * 文案与行为照搬旧前端 src/features/errors/*，外观按模板的设计语言重做：
- * 旧版把状态码渲染成 text-[7rem] 的巨型数字，模板里没有这个尺度 —— 它最大的标题
- * 是 auth-9 的 text-3xl font-semibold。所以状态码降级成标题上方的一行字距拉开的
- * 小字，真正的主标题是那句人话。间距沿用 auth-9 居中列的 gap-8 / gap-2，正文
- * text-base text-pretty text-muted-foreground，按钮用默认 size（模板全站 h-8）。
+ * 文案与行为沿用旧前端 src/features/errors/*，外观按现在的设计语言重做：
+ * 旧版把状态码渲染成 text-[7rem] 的巨型数字，现在的界面没有这个尺度 —— 最大的标题
+ * 是登录页的 text-3xl font-semibold。所以状态码降级成标题上方的一行字距拉开的
+ * 小字，真正的主标题是那句人话。间距沿用登录页的 gap-8 / gap-2，正文
+ * text-base text-pretty text-muted-foreground，按钮用默认 size（全站 h-8）。
  *
  * history.go(-1) 只在 onClick 里调用，不在渲染期，SSR 安全。
  */
@@ -136,7 +136,7 @@ export function MaintenanceError() {
       code={t("error.503Title")}
       title={t("error.503Subtitle")}
       description={t("error.503Desc")}
-      // 旧版这里是一个没有任何 handler 的 Learn more 按钮，模板不允许上线一个
+      // 旧版这里是一个没有任何 handler 的 Learn more 按钮，界面标准不允许上线一个
       // 点了没反应的控件，换成能用的「回到首页」。
       actions={
         <Button onClick={() => navigate({ to: "/" })}>

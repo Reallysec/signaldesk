@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { prisma } from '../lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { logger } from '../lib/logger'
+import { demoLogin, isDemoMode } from '../lib/demo'
 import {
   hashPassword,
   verifyPassword,
@@ -362,7 +363,7 @@ const ALLOW_SELF_SIGNUP = process.env.ALLOW_SELF_SIGNUP === 'true'
  * 这里只负责不让用户白点一次。
  */
 authRoutes.get('/public-config', (c) =>
-  c.json({ success: true, data: { allowSelfSignup: ALLOW_SELF_SIGNUP } })
+  c.json({ success: true, data: { allowSelfSignup: ALLOW_SELF_SIGNUP, demoLogin: demoLogin() } })
 )
 
 // 注册接口：每 IP 每分钟最多 5 次
@@ -581,6 +582,7 @@ authRoutes.get('/me', auth(), async (c) => {
         : null,
       edition: getEdition(),
       features: getEffectiveFeatures(),
+      demo: isDemoMode(),
     },
   })
 })

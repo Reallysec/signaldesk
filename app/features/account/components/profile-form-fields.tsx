@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-3`.
- * Source: https://reui.io/r/base-nova/profile-3.json (components/profile-form-fields.tsx)
- * Preview: https://reui.io/preview/base/profile-3
- *
- * Verbatim. Mechanical changes only:
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *   3. 每个控件多一个可选的 `onValueChange`，让 profile-settings 在保存时拿得到
- *      选中的值；控件本身仍是非受控，Reset 靠父级换 key 重挂。Select 多一个
- *      `disabled`（角色只读展示）。
+ * 每个控件有一个可选的 `onValueChange`，让 profile-settings 在保存时拿得到
+ * 选中的值；控件本身仍是非受控，Reset 靠父级换 key 重挂。Select 多一个
+ * `disabled`（角色只读展示）。
  */
 
 import { useState } from "react"

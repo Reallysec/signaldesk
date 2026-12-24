@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `dialog-5` (template-card-list.tsx).
- * Preview: https://reui.io/preview/base/dialog-5
- *
- * 相对 block 改了什么：
- *   - 缩略图位换成 lucide 图标 tile（features/shared/tile-icon），图标取分类的。
+ *   - 缩略图位是 lucide 图标 tile（features/shared/tile-icon），图标取分类的。
  *   - 右上角徽章 = 步骤数，标签行 = 预计分钟 + 模板标签。
  *   - 仓库里没有 components/ui/empty，空态用同样式的裸标题 + 说明。
  */

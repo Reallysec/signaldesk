@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Ported from app/features/exceptions/components/exception-grid.tsx
-// (ReUI dashboard-1 Exception Queue grid + the `@reui/data-grid-columns-2`
-// Settings control that lives in `@/features/shared/grid-settings`).
-// Edits:
+//
 //   1. Rows come from GET /api/approvals through `useApprovals(params)`; the
 //      route loader seeds `initialData` so the SSR pass renders real rows.
 //      Paging, search and the status filter run on the server (one page at a
 //      time, `useServerList` holds the state); sorting stays on the page.
-//      The block's seed array, local add / edit / delete and the Escalate
-//      confirmation are gone: an approval is created through the create sheet
-//      and decided or withdrawn from the detail sheet, both POST endpoints.
+//      An approval is created through the create sheet and decided or
+//      withdrawn from the detail sheet, both POST endpoints.
 //   2. Two views come in through `view` (mine / all) and the card header
 //      carries the shared ViewToggle on its right, the same place the tickets
-//      and team pages put it. The primary button moved up to the page header.
+//      and team pages put it. The primary button is in the page header.
 //   3. Status filter is keyed by the backend's ApprovalStatus enum; Refresh is
 //      a refetch; Export CSV writes the columns this grid shows.
-//   4. Copy is read through `useLanguage().t`; the block's strings were English
-//      only. Column ids `id` / `actions` keep the pinned ends.
-//   Toolbar, Frame, GridSettings wiring, fill-column CSS, density map and the
-//   pinned column order are the block's own.
+//   4. Copy is read through `useLanguage().t`. Column ids `id` / `actions` keep
+//      the pinned ends. The Settings control is `@/features/shared/grid-settings`.
 import {
   FileDownIcon,
   FilterIcon,

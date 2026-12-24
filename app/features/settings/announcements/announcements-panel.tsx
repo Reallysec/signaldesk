@@ -6,10 +6,10 @@
  * 能力逐项对齐：管理端全量列表（标题、正文、级别、发布 / 过期时间、可见角色）、
  * 发布、编辑、删除；发布时间默认「现在」；过期留空即长期有效；可见角色空即全员。
  *
- * 外壳是 ReUI block settings-14 的网格（../components/settings-grid.tsx），列的
- * 单元格写法取自 block 的 columns.tsx：勾选列、名称 + 副行 + 图标列、编辑图标列。
- * block 的行 Switch 去掉：Announcement 没有 isActive 一类字段。旧页的卡片列表
- * 不是模板模块，不保留；删除从直接执行改成 DeleteConfirm 二次确认。
+ * 外壳是共用网格（../components/settings-grid.tsx），列依次是
+ * 勾选列、名称 + 副行 + 图标列、编辑图标列。
+ * 没有行 Switch：Announcement 没有 isActive 一类字段。旧页的卡片列表
+ * 不保留；删除从直接执行改成 DeleteConfirm 二次确认。
  *
  * 时间用原生 datetime-local：它吃本地时间不带时区，所以进出都要按显示时区换算，
  * 见 shared/date-time.tsx 的 toLocalInput / fromLocalInput。

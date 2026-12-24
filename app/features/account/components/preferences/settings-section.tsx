@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-5`.
- * Source: https://reui.io/r/base-nova/profile-5.json (components/settings-section.tsx)
- * Preview: https://reui.io/preview/base/profile-5
- *
- * Verbatim. Mechanical changes only:
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
-
- * Design decision: page and section titles one step down from what
- * the block ships (text-xl -> text-lg for the page title, text-base ->
- * text-sm for a section). Each block sizes for a standalone demo page;
- * inside this app they sit under a tab bar in a fixed content column.
+ * Design decision: page and section titles are small (text-lg for the page
+ * title, text-sm for a section) because inside this app they sit under a tab
+ * bar in a fixed content column.
  */
 
 import type { ReactNode } from "react"

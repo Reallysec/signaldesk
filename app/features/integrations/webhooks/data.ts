@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
  * Webhook 页的常量与派生：事件类型表来自旧页 webhook-tab.tsx 的 EVENT_TYPE_VALUES，
- * 状态映射把后端的 ACTIVE / INACTIVE 加最近一次投递结果折成 block 的三态。
+ * 状态映射把后端的 ACTIVE / INACTIVE 加最近一次投递结果折成三态。
  */
 
 import type { EndpointStatus } from "../components/endpoint-data"

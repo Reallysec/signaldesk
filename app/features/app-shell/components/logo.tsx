@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/logo.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/.
-//   2. 2026-09-13 用户要求：左上角换成我们的 RST logo，后台可替换。模板那枚方形
-//      primary 色块里的 mark 换成横版图片：租户上传过就用 /me 下发的 tenantLogo
+//
+//   1. 2026-09-13 用户要求：左上角换成我们的 RST logo，后台可替换。用横版图片：
+//      租户上传过就用 /me 下发的 tenantLogo
 //      （/api/tenants/logo/...）。深色模式下横版 logo 是黑字，整体 brightness-0
 //      invert 成白字；租户自传的不动。
-//   3. 租户没上传时的默认品牌换成产品标 + 产品名（ProductLogo），
+//   2. 租户没上传时的默认品牌换成产品标 + 产品名（ProductLogo），
 //      RST 公司标不再当默认值。两者的分工：左上角那个位置归租户（客户把后台当自己
 //      门户用），产品标回答「这是什么产品」，只进租户不参与的位置（标签页图标、
 //      README、登录页）。

@@ -4,8 +4,8 @@
  * 标题旁的轻提示：一个小问号，悬停出说明。取代原来挂在标题下面的副标题。
  *
  * why（用户 2026-09-13）：副标题都在解释主标题是干什么的，老用户不需要，页面显得臃肿；
- * 新手要的说明放进悬停提示。写法照 features/account/components/field-label-with-hint.tsx
- * （ReUI block profile-3），只是图标换成问号、尺寸跟标题走。
+ * 新手要的说明放进悬停提示。写法照 features/account/components/field-label-with-hint.tsx，
+ * 只是图标换成问号、尺寸跟标题走。
  */
 
 import { CircleHelpIcon } from "lucide-react"

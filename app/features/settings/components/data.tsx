@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 设置 → 通用 的静态选项。模板 settings-3 的种子数据 2026-09-15 起只剩这两样：
+ * 设置 → 通用 的静态选项。2026-09-15 起只剩这两样：
  * 语言列表与品牌色色板。区域 / 每周起始日 / 演示默认值 / 坐席偏好都随真接口一起去掉了。
  */
 

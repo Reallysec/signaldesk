@@ -12,7 +12,7 @@
  * is the desk doing"; none answers "is this current?" — which is the first
  * thing you need to know before trusting any of them.
  *
- * 「多久前」取自仪表盘 stats query 的 dataUpdatedAt，不是模板那个 0~59 循环的
+ * 「多久前」取自仪表盘 stats query 的 dataUpdatedAt，不是 0~59 循环的
  * 假计时器：SSE 事件或 staleTime 到期触发回源时它会真的归零。
  * 「现在」放 state、挂载后才起（同 sla-progress 的规则）：SSR 拿不到浏览器时钟，
  * 先渲染不带时间的占位，避免水合错位。

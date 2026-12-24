@@ -13,7 +13,7 @@
  * Key（mergePreservingMasked），改了才覆盖。
  *
  * ponytail: temperature 用原生 `<input type="range">`，app/components/ui 没有
- * slider；要跟模板别的滑杆统一时再换。
+ * slider；要跟别的滑杆统一时再换。
  */
 
 import { useState, type FormEvent } from "react"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 表格视图：settings-14 的壳（features/settings/components/settings-grid.tsx），
+ * 表格视图：共用网格的壳（features/settings/components/settings-grid.tsx），
  * 列：编号 / 标题 + 描述副行 / 状态 / 优先级或风险 / 类型（变更）/ 关联工单数 /
  * 创建人 + 时间 / 速览。点标题或速览按钮打开详情抽屉。
  *

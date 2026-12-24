@@ -79,7 +79,7 @@ export const Route = createFileRoute("/_app/reports")({
  * The Dashboard answers "what is happening right now": open tickets, what is
  * breaching within the hour, today's escalations. This page answers "how did we
  * do, and who did it", which is why nothing here is a live count. The two pages
- * share no block and no surface.
+ * share no component and no surface.
  *
  * 指标卡读 /api/dashboard/reports/monthly，与月报 CSV、定时报告同一份口径；
  * 记分卡读 /api/users/workload，与团队页负载视图同一份数据。

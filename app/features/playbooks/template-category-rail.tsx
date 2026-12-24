@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `dialog-5` (template-category-rail.tsx).
- * Preview: https://reui.io/preview/base/dialog-5
- *
- * 相对 block 改了什么：
  *   - 分类来自 ./data 的 TEMPLATE_CATEGORIES，文案走 t(key, 兜底)。
- *   - 图标从 IconPlaceholder 换成 lucide 组件。
  *   - 仓库里没有 components/ui/radio-group，直接用 Base UI 的 RadioGroup / Radio
- *     （block 的 RadioGroupItem 本来就是 sr-only，只承担选中态与键盘操作）。
+ *     （单选项是 sr-only，只承担选中态与键盘操作）。
  */
 
 import { Radio } from "@base-ui/react/radio"

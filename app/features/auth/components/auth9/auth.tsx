@@ -3,27 +3,11 @@
 /**
  * The sign-in screen.
  *
- * Ported from @reui/auth-9 · https://reui.io/blocks/auth-9
- *   Taken as it ships. Every class string, the two-column grid, the 520px
- *   sidebar and the animated grid pattern are the block's. Diff against the
- *   registry copy:
- *
- *     1. `"use client"` stripped — `components.json` has `rsc: false`, so the
- *        directive is meaningless here and the template forbids leaving it in.
- *     2. `IconPlaceholder` replaced with the lucide icons it named
- *        (`StarIcon`, `ArrowRightIcon`). The CLI cannot install placeholders.
- *     3. The form and the three provider buttons are wired. The block ships
- *        `onSubmit` as a bare `preventDefault()` and the providers with no
- *        handler at all; the standard does not allow a control that ships
- *        inert. Validation is this template's one pattern — `useFormErrors()`
- *        with `FieldError` under the control, error key === the control's id —
- *        and it runs on submit, never on blur.
- *     4. 2026-09-14：右栏证言轮播与背景里的 18 个虚构客户标一并删掉，换成
- *        产品自述（ProductPitch）；左上角 logo 换 RST 默认标。
- *
- *   Nothing else moved. The heading, the description, the field label, the
- *   helper line and the divider copy are the block's own words, which already
- *   describe a magic-link sign-in.
+ *   1. Validation is this app's one pattern — `useFormErrors()` with
+ *      `FieldError` under the control, error key === the control's id — and it
+ *      runs on submit, never on blur.
+ *   2. 2026-09-14：右栏不放客户证言，背景里也不放虚构客户标，改用
+ *      产品自述（ProductPitch）；左上角 logo 是 RST 默认标。
  *
  * Signing in is the whole of "signed in" for the demo: there is no session to
  * create, so it toasts and redirects. The buyer keeps the redirect and puts
@@ -79,8 +63,7 @@ function SidebarBackground() {
 }
 
 /**
- * 模板这里是三条虚构客户证言轮播（五星 + 头像 + 公司标）。安全产品的登录页放
- * 假客户评价不合适，换成产品自己的三句话，静态，不轮播。
+ * 产品自己的三句话，静态，不轮播。安全产品的登录页放虚构的客户评价不合适。
  */
 function ProductPitch() {
   const { t } = useLanguage()
@@ -116,9 +99,9 @@ function Sidebar() {
 }
 
 /**
- * auth-9 的页面外壳：左栏 logo + 标题 + 表单，右栏证言侧栏。
+ * 登录类页面的外壳：左栏 logo + 标题 + 表单，右栏产品自述。
  * 忘记密码 / 重置密码 / 满意度评价这几个公开页共用它，登录页也走这里，
- * 免得四个页面各抄一份两栏网格，模板升级时要改四处。
+ * 免得四个页面各抄一份两栏网格，改一次要动四处。
  */
 export function AuthShell({
   title,
@@ -160,20 +143,23 @@ export function AuthShell({
 /**
  * ssoMfaPending：SSO 回调带 sso_mfa=1 回来，半会话 cookie 已在，直接进验证码步骤。
  * redirectTo：被 /_app 踢回来时的原地址（路由层已校验只能是站内路径），登录成功后回去。
+ * demoLogin：公开演示环境的账号，预填进表单；普通部署为 null。
  */
 export function Auth({
   ssoMfaPending = false,
   redirectTo,
+  demoLogin = null,
 }: {
   ssoMfaPending?: boolean
   redirectTo?: string
+  demoLogin?: { email: string; password: string } | null
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t } = useLanguage()
   const { auth } = useAuthStore()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+  const [email, setEmail] = useState(demoLogin?.email ?? "")
+  const [password, setPassword] = useState(demoLogin?.password ?? "")
   const [otp, setOtp] = useState("")
   const [pending, setPending] = useState(false)
   // 租户强制 2FA 而本人未绑定：后端只发 mfaSetup 半会话，这里弹账户页同一个绑定向导，
@@ -305,7 +291,11 @@ export function Auth({
   return (
     <AuthShell
       title={needs2FA ? t("auth.otpTitle") : t("auth.signInTitle", BRAND_NAME)}
-      description={needs2FA ? t("auth.otpDesc") : t("auth.signInDesc")}
+      description={
+        needs2FA
+          ? t("auth.otpDesc")
+          : t(demoLogin ? "auth.demoSignInDesc" : "auth.signInDesc")
+      }
     >
           {/* `noValidate`: without it the browser's own bubble fires first and
               the styled FieldError never renders. */}
@@ -411,9 +401,9 @@ export function Auth({
             />
           ) : null}
 
-          {/* 模板这里是三个演示用的社交登录按钮。SignalDesk 的第三方登录是企业身份源
+          {/* SignalDesk 的第三方登录是企业身份源
               （SAML 与 OIDC），列表由 /api/sso/providers 下发，还带强制登录与应急账号
-              两种模式，跟演示按钮不是一回事。整块跟 SSO 设置页一起放到第 4 期接，
+              两种模式，不是几个写死的社交登录按钮。整块跟 SSO 设置页一起放到第 4 期接，
               先不留一排点了没反应的按钮。 */}
     </AuthShell>
   )

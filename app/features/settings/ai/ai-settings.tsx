@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * /settings/ai 的页面体：上半是 solution-ai-ops-2 的模型配置面板，下半是
- * AI 护栏一张 settings-3 风格的表单卡（付费，从 ee 注册表取，社区版构建里整张不出现）。两块共用一份
+ * /settings/ai 的页面体：上半是模型配置面板，下半是
+ * AI 护栏一张表单卡（付费，从 ee 注册表取，社区版构建里整张不出现）。两块共用一份
  * GET /api/configs/ai 的查询缓存（aiKeys.configs）。
  */
 

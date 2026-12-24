@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 我提交的工单。壳是 settings-14 的 SettingsGrid（Frame 卡头 + DataGrid + 分页），
+ * 我提交的工单。壳是共用的 SettingsGrid（Frame 卡头 + DataGrid + 分页），
  * 这里只配列：工单号（链到详情页）、标题、状态、优先级、提交时间、最近更新。
  * 徽章配色与工单表格同一张表（TicketStatusBadge / TicketPriorityBadge）。
  */

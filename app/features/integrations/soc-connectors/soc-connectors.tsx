@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 外部连接器（AWS / Splunk）列表。同 inbound/inbound-mailboxes.tsx 的 settings-8 移植写法，
+ * 外部连接器（AWS / Splunk）列表。写法同 inbound/inbound-mailboxes.tsx，
  * 行组件共用 ../components。
  *
  *   - 状态徽章：enabled + lastTestResult=false = failing；告警点显示本会话的测试结果，

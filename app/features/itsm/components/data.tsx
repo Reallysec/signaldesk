@@ -3,8 +3,8 @@
 /**
  * 看板分栏与徽章配色。分栏 = 后端状态枚举，title 渲染时过 t()，这里只放 key。
  *
- * dotClassName 沿用 kanban-board-8 的语汇（bg-info / bg-success / bg-destructive /
- * bg-chart-2 / bg-muted-foreground），只是重新配给问题五个状态、变更九个状态。
+ * dotClassName 只用 bg-info / bg-success / bg-destructive / bg-chart-2 /
+ * bg-muted-foreground 这几种，配给问题五个状态、变更九个状态。
  * 徽章：状态 `*-outline`，优先级 / 风险 `*-light`。
  */
 import type { BadgeProps } from "@/components/reui/badge"
@@ -97,7 +97,7 @@ export function statusBadgeVariant(kind: ItsmKind, status: string): BadgeProps["
   )
 }
 
-/** 同 kanban-board-8 的 RISK_BADGE_VARIANT，三档对应 High / Medium / Low */
+/** 风险徽章，三档对应 High / Medium / Low */
 export const RISK_BADGE: Record<ChangeRisk, BadgeProps["variant"]> = {
   HIGH: "destructive-light",
   MEDIUM: "warning-light",

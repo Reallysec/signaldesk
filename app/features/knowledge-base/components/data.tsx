@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `card-20`.
- * Source: https://reui.io/r/base-nova/card-20.json (components/data.tsx)
- * Preview: https://reui.io/preview/base/card-20
- *
- * 这个文件原来是 2000 行假数据：六张手配的分类卡，每张卡的图标、底色与文章都
- * 写死。真实数据来自 /api/knowledge，分类是自由文本，穷举不了，所以这里只剩
- * 卡片的形状（`ICard` 仍是 block 的）、把列表按分类分组的函数，以及
+ * 真实数据来自 /api/knowledge，分类是自由文本，穷举不了，所以这里只有
+ * 卡片的形状（`ICard`）、把列表按分类分组的函数，以及
  * `?article=` 这个搜索参数的三处共用：路由校验、网格链接、抽屉的复制链接。
  */
 
@@ -33,9 +28,8 @@ export interface ICard {
 /**
  * 分类到图标与底色的轮换表。
  *
- * 模板里每张卡的图标是按 Billing、Technical 这些固定分类手配的，真实分类是
- * 自由文本，配不完。按分类名哈希取模轮换：同名分类每次都落同一格，不同分类
- * 大概率错开。底色只从模板那六张卡用过的类名里选，不新造颜色。
+ * 分类是自由文本，图标手配不完。按分类名哈希取模轮换：同名分类每次都落同一格，不同分类
+ * 大概率错开。底色只从下面这几个类名里选，不新造颜色。
  */
 const CATEGORY_STYLES: { icon: ReactNode; iconBg: string }[] = [
   { icon: <NetworkIcon aria-hidden="true" />, iconBg: "bg-sky-600" },

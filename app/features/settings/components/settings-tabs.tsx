@@ -4,8 +4,8 @@
  * Settings 区的页签条。写法照 features/account/components/account-tabs.tsx：
  * Tabs 原样、URL 是唯一真源、每个 TabsTrigger 就是一个 Link。
  *
- * why 页签而不是旧页的左侧 sidebar-nav：模板的多子页区（/account）用的就是这套
- * 页签 + 子路由，Settings 跟它保持一个形态。通用页是模板自带的，排第一。
+ * why 页签而不是旧页的左侧 sidebar-nav：多子页区（/account）用的就是这套
+ * 页签 + 子路由，Settings 跟它保持一个形态。通用页排第一。
  */
 
 import { useEffect, useRef } from "react"

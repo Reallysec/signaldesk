@@ -7,7 +7,7 @@
  * 使用）、搜索（标题 / 描述）、状态筛选、分页、从模板新建、新建、编辑、复制、删除。
  * 旧页的「应用此剧本」（POST /:id/use）与只读详情弹窗不做：套用在工单详情页做。
  *
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
  * 卡头右侧的 action 位放 搜索框 + 状态 Select + 「从模板新建」；「新建剧本」主按钮
  * 在页头，PageHeader 挪进这里跟知识库一样，因为它开的抽屉状态归本面板管。
  * 搜索 / 状态筛选 / 分页都在服务端（api.ts），排序只在当前页内。

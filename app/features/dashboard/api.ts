@@ -4,8 +4,7 @@
  * 仪表盘数据层。
  *
  * 后端只有两个端点：/api/dashboard/stats 给当下的存量，/api/dashboard/trends
- * 给按天的流量。模板那四张 KPI 卡原本还带同比徽章，那是假数据里写死的百分比；
- * 现在的对比数来自 trends 的 period：当前周期与上一周期等长、截到同一时刻，
+ * 给按天的流量。KPI 卡徽章上的对比数来自 trends 的 period：当前周期与上一周期等长、截到同一时刻，
  * 由后端按服务器时区算好。上一周期为 0 算不出百分比时不显示徽章，不编一个数字上去。
  */
 import { useQuery } from "@tanstack/react-query"

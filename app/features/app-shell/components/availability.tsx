@@ -9,16 +9,16 @@
  * already knows it, and it already appears where it is actionable — with its
  * full description on `/account/profile` and as a column on the Team grid. In a
  * 227px sidebar it also cost the email its room; the gap had to be tightened by
- * 8px to stop `nick@reui.io` truncating behind it.
+ * 8px to stop the operator's address truncating behind it.
  *
  * Availability is what a help desk needs there instead. It decides whether the
  * router hands this agent the next ticket, it changes many times a day, and it
  * is the one fact about themselves an agent has to be able to set without
  * leaving the queue.
  *
- * It also gives the avatar's status dot a meaning. The dot shipped hard-coded
- * green: nothing set it, nothing read it, and it could not be changed — a
- * control that ships inert, which the standard forbids by name. Ring, dot and
+ * It also gives the avatar's status dot a meaning. The dot used to be
+ * hard-coded green: nothing set it, nothing read it, and it could not be
+ * changed — an inert control, which the standard forbids by name. Ring, dot and
  * pill all read this one value now, so they cannot disagree.
  *
  * NOT the Team page's `MemberStatus` (Active / Invited / Suspended /
@@ -35,7 +35,7 @@
  * SignalDesk: the value lives in User.preferences.availability (see
  * features/app-shell/api.ts). `labelKey` / `hintKey` are the dictionary keys;
  * `label` / `hint` are the Chinese fallback text used until the keys land in
- * app/locales (the block shipped Online / Away / Busy here).
+ * app/locales.
  */
 
 import type { ReactNode } from "react"

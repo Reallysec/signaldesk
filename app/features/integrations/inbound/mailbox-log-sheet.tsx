@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 「最近处理记录」抽屉：GET /api/inbound-mailboxes/:id/log 的 50 条，用 ReUI
+ * 「最近处理记录」抽屉：GET /api/inbound-mailboxes/:id/log 的 50 条，用
  * Timeline 列出来，写法照 tickets/components/detail-page/ticket-trace.tsx
  * （每条一个 TimelineItem，指示灯按结果换色，正文折叠在 Frame 里）。
  *

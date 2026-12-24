@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-users-1`.
- * Source: https://reui.io/r/base-nova/solution-users-1.json (components/bulk-action-bar.tsx)
- * Preview: https://reui.io/preview/base/solution-users-1
- *
- * Relocated from staging into this feature folder. One edit beyond that: the
- * block's `onValueChange={(value) => onRoleChange(value as MemberRole)}` cast
- * is gone — see the inline comment on the Select below.
+ * 批量操作条。
  *
  * Control size, fixed 2026-08-18: every control here was `size="sm"`, which is
- * 28px under base-nova. This template's tier is 32px — measured against the
- * Invite people button on this same page.
+ * 28px. This app's tier is 32px — measured against the Invite people button on
+ * this same page.
  *
- * 动作对着后端改：改角色、停用走 PATCH /api/users/:id；模板的「重发邀请」没有
- * 后端（没有邀请邮件），换成旧页有的「批量删除」（DELETE /api/users/:id 逐个打）。
+ * 动作对着后端来：改角色、停用走 PATCH /api/users/:id；没有「重发邀请」（没有
+ * 后端，没有邀请邮件），有旧页的「批量删除」（DELETE /api/users/:id 逐个打）。
  */
 
 import { useLanguage } from "@/context/language-provider"

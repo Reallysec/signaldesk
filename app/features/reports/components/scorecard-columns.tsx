@@ -7,22 +7,14 @@
 "use no memo"
 
 /**
- * Ported from ReUI block `solution-agents-8`.
- * Source: https://reui.io/r/base-nova/solution-agents-8.json (components/case-columns.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-8
+ * 记分卡的列定义（字段对应表见 ./data.tsx）。
  *
- * Every className and every `size`/`meta` value the block's. Changes:
- *
- * Mechanical
- *   1. `IconPlaceholder` resolved to its `lucide` prop.
- *   2. First and last columns carry the edge padding every grid in this
- *      template uses (`ps-4!` / `pe-4!`).
- *
- * 数据（本轮改动，字段对应表见 ./data.tsx）
- *   3. 列减到七个：Agent / Team / Status / Handled / SLA / Breached / 平均解决。
- *      模板的 baseline / current / delta / lead / priority / lastCoached 后端
- *      没有对应字段，去掉不编；展开的教练备注同理去掉，行不再可展开。
- *   4. Agent 单元格照团队页 PersonCell：头像 + 名，副行是角色。
+ *   1. First and last columns carry the edge padding every grid in this
+ *      app uses (`ps-4!` / `pe-4!`).
+ *   2. 七列：Agent / Team / Status / Handled / SLA / Breached / 平均解决。
+ *      baseline / current / delta / lead / priority / lastCoached 后端
+ *      没有对应字段，不编；教练备注同理没有，行不可展开。
+ *   3. Agent 单元格照团队页 PersonCell：头像 + 名，副行是角色。
  */
 
 import { memo } from "react"

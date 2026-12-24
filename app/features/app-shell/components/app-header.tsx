@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/app-header.tsx`
 //
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. OrgSwitcher reads GET /api/tenants (useTenants) instead of the seeded
-//      WORKSPACES, the active row is the signed-in user's tenantId, picking
-//      another row POSTs /api/tenants/switch, and "Create Organization" links
-//      to /settings/tenants for OPS_ADMIN only. CreateEntityDialog is no
-//      longer opened from here. Labels go through t(). Markup unchanged
-//      except the logo slot (TileIcon initial / Building2Icon).
+// OrgSwitcher reads GET /api/tenants (useTenants), the active row is the
+// signed-in user's tenantId, picking another row POSTs /api/tenants/switch,
+// and "Create Organization" links to /settings/tenants for OPS_ADMIN only.
+// Labels go through t().
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
@@ -32,6 +25,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Badge } from "@/components/reui/badge"
 import { Link, getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -60,7 +55,7 @@ import {
 const appRoute = getRouteApi("/_app")
 
 /**
- * 租户切换器。模板这里切「组织」，SignalDesk 对应租户。
+ * 租户切换器。
  *
  * 列表由 /_app loader 预取作 initialData（非管理员只回自己所在租户；社区版或无权时
  * 402/403 吞成 forbidden，下拉里只剩当前项，不报错）。当前项按 user.tenantId 匹配，
@@ -183,13 +178,13 @@ function OrgSwitcher() {
 /**
  * 全站作用域切换器：当前只看哪个工单分类。
  *
- * 模板这里切的是「产品」，SignalDesk 没有产品，换成工单分类。机制照搬不动：
+ * SignalDesk 没有「产品」这个维度，按工单分类切。机制：
  *
  *   - 值在 URL 里（`?scope=`），root 路由校验，筛过的视图是一条能发给同事的链接；
  *   - 每个页面从 useScope() 读同一个值，不存在两处状态不同步。
  *
  * 分类列表来自 /api/tickets/facets，是租户自己建的数据，所以没有固定图标，
- * 图标位统一用一个中性图标占住，布局跟模板一致。
+ * 图标位统一用一个中性图标占住。
  *
  * 用 `render={<Link/>}` 而不是 onClick：切作用域是导航行为，`to="."` 是 TanStack
  * 给「渲染在很多路由上的控件」的写法。
@@ -226,7 +221,7 @@ function ScopeSwitcher() {
           />
         </DropdownMenuTrigger>
 
-        {/* w-48，沿用模板收窄后的宽度 */}
+        {/* w-48：下拉收窄后的宽度 */}
         <DropdownMenuContent align="start" sideOffset={8} className="w-48">
           <DropdownMenuGroup>
             <DropdownMenuLabel>
@@ -292,6 +287,21 @@ function ScopeSwitcher() {
 
 // ── Site Header ──
 
+/** 公开演示环境的标记，悬停说明哪些不能改 */
+function DemoBadge() {
+  const { t } = useLanguage()
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<button type="button" className="me-1 hidden sm:inline-flex" />}
+      >
+        <Badge variant="warning-light">{t("demo.badge")}</Badge>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{t("demo.hint")}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function AppHeader() {
   const { user } = appRoute.useLoaderData()
   // 报单人只有服务门户：作用域（工单分类）只作用于工单看板 / 告警 / 报表，这些他都进不去，
@@ -299,26 +309,26 @@ export function AppHeader() {
   const showScope = user?.role !== "CUSTOMER_USER"
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
-      {/* `h-(--header-height)`, the block's own. It was briefly
-          `calc(… - 1px)` to make the page header line up with the sidebar's
-          search input to the pixel — and that REGRESSED the shell: at 51px the
-          sidebar's top edge, and its `border-r`, tuck under the opaque header;
-          at 50px they abut exactly, and the junction of the header's `border-b`
-          and the sidebar's `border-r` renders as a dark notch on load. The 1px
-          text misalignment is invisible; the notch is not. */}
+      {/* `h-(--header-height)`. It was briefly `calc(… - 1px)` to make the page
+          header line up with the sidebar's search input to the pixel — and that
+          REGRESSED the shell: at 51px the sidebar's top edge, and its
+          `border-r`, tuck under the opaque header; at 50px they abut exactly,
+          and the junction of the header's `border-b` and the sidebar's
+          `border-r` renders as a dark notch on load. The 1px text misalignment
+          is invisible; the notch is not. */}
       <div className="flex h-(--header-height) w-full items-center gap-2 px-4">
         {/* Mobile sidebar trigger */}
         <SidebarTrigger className="md:hidden" />
 
         {/* Logo — visible at every width on the owner's direction. It was
-            `hidden md:flex` because the block put the sidebar's own logo in
-            the same corner on desktop; on mobile the sidebar is a drawer, so
-            without this the brand disappeared exactly where it is the only
-            thing identifying the product. */}
+            `hidden md:flex` because the sidebar puts its own logo in the same
+            corner on desktop; on mobile the sidebar is a drawer, so without
+            this the brand disappeared exactly where it is the only thing
+            identifying the product. */}
         {/* `-mx-0.5` against the container's `gap-2`: the mark sat 10px from
             the sidebar trigger and 8px from the breadcrumb — measured, and
-            asymmetric because of the `pl-0.5` the block shipped. Now 6px on
-            both sides, which reads tighter and even. */}
+            asymmetric because of a `pl-0.5`. Now 6px on both sides, which reads
+            tighter and even. */}
         <div className="-mx-0.5 flex items-center">
           <Logo />
         </div>
@@ -344,18 +354,16 @@ export function AppHeader() {
               /
             </BreadcrumbSeparator>
             ) : null}
-            {/* The leaf, and the operational signal: which product is this
-                queue for — Web App, Admin Panel or Mobile App.
+            {/* The leaf, and the operational signal: which part of the desk this
+                   queue is for.
 
-                A third crumb used to sit after this one, the source block's
-                Production / Staging / Development environment switcher. It is
-                gone: environments are a deploy-pipeline idea, and a support
-                desk never moves its live queue to Staging because there are no
-                real customers there.
+                   There is no environment crumb (Production / Staging /
+                   Development): environments are a deploy-pipeline idea, and a support
+                   desk never moves its live queue to Staging because there are no
+                   real customers there.
 
-                With two crumbs instead of three both keep a real tap target at
-                every width, so this one no longer drops out below `sm` the way
-                it had to when it was the squeezed middle level. */}
+                   With two crumbs both keep a real tap target at every width, so this
+                   one does not have to drop out below `sm`. */}
             {/* `shrink`, not `shrink-0`. As the leaf it is the last crumb
                 asked to give up width, but at 375px it MUST give some up: with
                 `shrink-0` the 110px trigger refused to fit its 66px nav and
@@ -371,6 +379,7 @@ export function AppHeader() {
 
         {/* Right side */}
         <div className="flex shrink-0 items-center gap-1">
+          {user?.demo ? <DemoBadge /> : null}
           <NavbarPresence />
           <NotificationBell />
         </div>

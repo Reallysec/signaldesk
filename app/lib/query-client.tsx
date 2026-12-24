@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
  * 一个 QueryClient 单例会让所有并发请求共用同一份缓存，甲租户的工单列表可能被
  * 乙租户的请求读到。每次渲染各建一个，缓存就跟着请求走。
  *
- * 目前只有 SSE 在用它做失效通知，页面数据还是模板假数据，第 4 期逐页接真实接口。
+ * 目前只有 SSE 在用它做失效通知，页面数据还是演示假数据，第 4 期逐页接真实接口。
  */
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(

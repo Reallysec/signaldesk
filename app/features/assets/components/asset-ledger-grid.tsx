@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/stock-ledger-grid.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 资产台账网格。
  *
- * 改了什么：
- *   1. 数据源换成 GET /api/assets（../api.ts）：搜索 / 筛选 / 分页在后端，网格只端
+ *   1. 数据源是 GET /api/assets（../api.ts）：搜索 / 筛选 / 分页在后端，网格只端
  *      当前页（manualPagination，同 tickets/ticket-table.tsx）；路由 loader 预取的那份
  *      作 initialData，只在默认页且没筛没搜时用得上。排序留在页内（后端没有排序参数）。
- *   2. block 的四个 Select（分类 / 供应商 / 位置 / 状态）换成旧页的三个：类型 /
- *      重要度 / 状态，值直接映射到后端 type / criticality / status；搜索走后端
- *      search（名称、主机名、FQDN、IP、序列号）。
- *   3. 工具栏右侧 Create PO 换成「刷新」（refetch）+「新建资产」（管理员）。
+ *   2. 三个 Select 同旧页：类型 / 重要度 / 状态，值直接映射到后端
+ *      type / criticality / status；搜索走后端 search（名称、主机名、FQDN、IP、序列号）。
+ *   3. 工具栏右侧是「刷新」（refetch）+「新建资产」（管理员）。
  *   4. 行菜单：查看开详情 Sheet，编辑先取整条详情再开表单抽屉，删除走
- *      DeleteConfirm；批量选择条只剩删除，逐条打 DELETE /api/assets/:id。
- *   5. IconPlaceholder 换 lucide 直引；`size="sm"` / `icon-xs` 改 `default` / `icon`。
- *   6. 402 / 403（fetchAssets 吞成 forbidden）整卡降级成 Alert。
+ *      DeleteConfirm；批量选择条只有删除，逐条打 DELETE /api/assets/:id。
+ *   5. 402 / 403（fetchAssets 吞成 forbidden）整卡降级成 Alert。
  */
 import { useCallback, useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"

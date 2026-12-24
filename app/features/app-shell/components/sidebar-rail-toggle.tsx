@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/sidebar-rail-toggle.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. The two grip bars were `bg-foreground/40`. In LIGHT theme that is 40% of
-//      a near-black, so the handle read as a short DARK mark sitting on the
-//      sidebar divider — the owner reported it repeatedly as "a dark border on
-//      the border". It is now `bg-border`, the divider's own colour, so the
-//      handle belongs to the line instead of interrupting it; hover still
-//      darkens it to `foreground/50` so it is discoverable. In dark theme the
-//      original read fine, which is why it survived every check made there.
-//   Nothing else is changed: no structure, no seed data.
+//
+// The two grip bars are `bg-border`, the divider's own colour, so the handle
+// belongs to the line instead of interrupting it; hover still darkens it to
+// `foreground/50` so it is discoverable. They were `bg-foreground/40`: in LIGHT
+// theme that is 40% of a near-black, so the handle read as a short DARK mark
+// sitting on the sidebar divider — the owner reported it repeatedly as "a dark
+// border on the border". In dark theme that read fine, which is why it survived
+// every check made there.
 import { cn } from "@/lib/utils"
 import { useSidebar } from "@/components/ui/sidebar"
 

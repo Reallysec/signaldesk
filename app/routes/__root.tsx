@@ -108,8 +108,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body suppressHydrationWarning>
         {/* Server-rendered inside <body>, so next-themes emits its pre-paint
             script into the HTML and there is no flash of the wrong theme. No
-            storageKey is passed anywhere in the template: the key is
-            next-themes' default, "theme". */}
+            storageKey is passed anywhere in the app: the key is next-themes'
+            default, "theme". */}
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -120,10 +120,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <QueryProvider>{children}</QueryProvider>
           </LanguageProvider>
           {/* `bottom-left`, not sonner's `bottom-right` default. Every feature
-              sheet in this template floats on the right with its primary
-              action (Save / Edit / Send invite) in a bottom-right action bar,
-              and the toaster ships `z-index: 999999999` — measured, a toast
-              landed exactly on the Member Profile panel's Edit button and
+              sheet in this app floats on the right with its primary action
+              (Save / Edit / Send invite) in a bottom-right action bar, and the
+              toaster ships `z-index: 999999999` — measured, a toast landed
+              exactly on the Member Profile panel's Edit button and
               `document.elementFromPoint` returned the toast, so the click did
               nothing until the toast timed out. Bottom-left clears every sheet
               width and every centred dialog; the only thing under it is the
@@ -153,9 +153,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             }}
           />
         </ThemeProvider>
-        {/* 模板这里挂了 TanStackDevtools。本仓库里它和 solid-js 那条依赖链
-            对不上版本，浏览器每次加载都抛 "Cannot use 'in' operator to search
-            for 'subscribe' in undefined"。开发工具不属于要复刻的界面，去掉。 */}
+        {/* 不挂 TanStackDevtools：本仓库里它和 solid-js 那条依赖链
+               对不上版本，浏览器每次加载都抛 "Cannot use 'in' operator to search
+               for 'subscribe' in undefined"。 */}
         <Scripts />
       </body>
     </html>

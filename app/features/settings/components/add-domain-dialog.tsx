@@ -1,25 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Provenance: MIXED from ReUI.
+ * One email domain is a single field, so this is a small dialog, not a
+ * full-screen one.
  *
- *   Dialog shell -> @reui/dialog-13's `Dialog` / `DialogContent` /
- *                   `DialogHeader` / `DialogTitle` / `DialogDescription` /
- *                   `DialogFooter` / `DialogClose` composition, including its
- *                   `DialogClose render={<Button type="button" variant="ghost"/>}`
- *                   cancel and its `Button type="submit"` submit. The block
- *                   ships this shell full-screen because it creates a whole
- *                   project; one email domain is a single field, so the
- *                   full-screen size classes are the part not taken.
- *   Form row     -> @reui/dialog-13's create-form row, the same object
- *                   `features/exceptions/components/add-exception-sheet.tsx`
- *                   already reuses in this template: `FieldGroup gap-4`,
- *                   `Field gap-1.5`, `FieldLabel`, and `InputGroup` with an
- *                   `InputGroupAddon`/`InputGroupText` icon. Class strings
- *                   verbatim.
- *
- * The validation wiring is the one pattern this template names:
- * `features/shared/use-form-errors` plus ReUI's `FieldError` under the control,
+ * The validation wiring is the one pattern this app names:
+ * `features/shared/use-form-errors` plus `FieldError` under the control,
  * error key === the control's DOM id. The submit button stays enabled — a
  * greyed-out button can never say what is missing — and the form carries
  * `noValidate` so the styled FieldError renders instead of the browser bubble.

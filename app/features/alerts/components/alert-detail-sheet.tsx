@@ -62,7 +62,6 @@ import { drawerLiveStatus } from "@/features/shared/drawer-status"
 import { AlertSeverityBadge, AlertStatusBadge, AlertSuppressBadge } from "./alert-columns"
 import { SilenceAlertDialog } from "./silence-alert-dialog"
 
-// @reui/sheet-11 `Section`, verbatim.
 function Section({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 px-5 py-4">
@@ -78,7 +77,6 @@ function Section({ label, children }: { label?: string; children: ReactNode }) {
   )
 }
 
-// @reui/sheet-11 `FactRow`, verbatim.
 function FactRow({
   label,
   value,
@@ -197,7 +195,7 @@ export function AlertDetailSheet({
         initialFocus={false}
         className="inset-y-4! right-4! left-auto z-50 flex h-[calc(100svh-2rem)]! w-[min(30rem,calc(100vw-2rem))]! max-w-[30rem]! flex-col gap-0 overflow-hidden rounded-xl border-0! bg-popover p-0 outline-none"
       >
-        {/* Header - @reui/sheet-11's `min-h-11 px-5` bar. */}
+        {/* Header: the `min-h-11 px-5` bar every detail sheet opens with. */}
         <SheetHeader className="shrink-0 gap-0 border-b p-0">
           <div className="flex min-h-10 items-center justify-between gap-2 px-5">
             <span className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
@@ -369,7 +367,7 @@ export function AlertDetailSheet({
               </ScrollArea>
             </div>
 
-            {/* @reui/event-calendar-2's action bar：破坏性动作靠左 `me-auto`，主动作靠右 */}
+            {/* 动作条：破坏性动作靠左 `me-auto`，主动作靠右 */}
             <div className="flex shrink-0 items-center gap-2 border-t bg-muted px-5 py-3">
               {canDelete ? (
                 <DeleteConfirm alert={alert} onDelete={() => onDelete(alert)}>

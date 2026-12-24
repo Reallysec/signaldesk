@@ -51,9 +51,8 @@ export function hardLineBreaks(text: string): string {
 }
 
 /**
- * Markdown 元素到模板类名的映射。段落、有序列表、代码块三组类名是模板原来给
- * paragraph / steps / code 三种 block 的，一个字不改；其余（标题、无序列表、
- * 行内代码、链接）模板没有对应物，按同一套字号与颜色补齐。
+ * Markdown 元素到类名的映射。标题、无序列表、行内代码、链接与段落、有序列表、
+ * 代码块用同一套字号与颜色。
  */
 export const MARKDOWN_COMPONENTS: NonNullable<
   ComponentProps<typeof Markdown>["components"]

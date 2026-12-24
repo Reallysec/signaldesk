@@ -20,6 +20,7 @@
 export const ERROR_EN: Record<string, string> = {
   // ===== 账号与认证 =====
   '当前密码错误': 'Current password is incorrect',
+  '演示环境不支持此操作': 'This action is disabled in the public demo',
   '2FA 已启用，请先禁用后再重新设置':
     'Two-factor auth is already enabled. Disable it before setting it up again.',
   '请先调用 setup 生成密钥': 'Call setup first to generate a secret',

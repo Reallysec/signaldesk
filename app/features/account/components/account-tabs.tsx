@@ -5,9 +5,9 @@
  *
  * It is the `Tabs` primitive AS SHIPPED — `TabsList` with no `variant` and no
  * class override, so the default segmented pill look renders exactly as
- * `components/ui/tabs.tsx` defines it. Design decision: the shadcn
- * default, not the `variant="line"` icon bar that @reui/profile-2 ships.
- * Nothing here is styled by hand; every class comes from the primitive.
+ * `components/ui/tabs.tsx` defines it. Design decision: the default look, not
+ * the `variant="line"` icon bar. Nothing here is styled by hand; every class
+ * comes from the primitive.
  *
  * THE URL IS THE SOURCE OF TRUTH, never `useState`. Each `TabsTrigger` IS a
  * `Link` to a real route and the active tab is read back off the matched
@@ -38,7 +38,7 @@ const getAccountTabs = (t: TFn) =>
       label: t("account.tabs.preferences"),
       to: "/account/preferences",
     },
-    // 账户安全（改密码、2FA）是 SignalDesk 旧页的功能，模板没有；模板的 Billing 页签已删
+    // 账户安全（改密码、2FA）是 SignalDesk 旧页就有的功能
     { value: "security", label: t("account.security"), to: "/account/security" },
   ] as const
 

@@ -3,9 +3,9 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// 前端基座换成 pulse-helpdesk 模板（TanStack Start），源码在 app/。
+// 前端是 TanStack Start，源码在 app/。
 //
-// forwardConsole 显式关掉：模板里记着一次事故，开着会把浏览器 console 转发到
+// forwardConsole 显式关掉：出过一次事故，开着会把浏览器 console 转发到
 // 服务端、服务端打印又回到浏览器，前缀层层叠加，一条 warning 能在十几秒内把堆
 // 吃到 1.78 GB 打死 dev server。
 export default defineConfig({
@@ -27,7 +27,7 @@ export default defineConfig({
     },
   },
   preview: { port: Number(process.env.VITE_DEV_PORT) || 5173 },
-  // 别名从 tsconfig 的 paths 读，不在这里再写一遍（模板原本就是这么做的）
+  // 别名从 tsconfig 的 paths 读，不在这里再写一遍
   resolve: { tsconfigPaths: true },
   plugins: [
     tailwindcss(),

@@ -1,46 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `kanban-board-6`.
- * Source: https://reui.io/r/base-nova/kanban-board-6.json (components/data.tsx)
- * Preview: https://reui.io/preview/base/kanban-board-6
+ * Why a board and not another table: the app already ships several DataGrids
+ * that read alike. Tickets is the flagship page of a help desk, and one more
+ * grid would be the same page of work sold again. The board is a different
+ * surface for the same job.
  *
- * Why a board and not a fourth table: Pulse already ships three DataGrids
- * (Escalation Queue, Contacts, Team) that read alike. Tickets is the flagship
- * page of a help desk, and a fourth grid would be the same page of work sold
- * again. The board is a different surface for the same job.
+ * About the seed data:
  *
- * The type union, the six columns, the field shape and the SLA vocabulary are
- * the block's. Changed, all of it seed data:
- *
- *   1. Requesters and companies come from the universe Pulse already has —
- *      the same accounts the Escalation Queue and Contacts hold, so a customer
- *      is one customer across the product. Made true on 2026-08-19: the board
- *      had been carrying a second cast of ten companies (Aster Goods, Beacon
- *      Cycle, Casa Verde, Field and Frame, Glow Market, MetroFit Labs,
- *      Northline Studio, Northwind Apparel, Ridge Supply, Urban Pantry) that
- *      appeared on no other page, while its requesters were already the
- *      Contacts people — so Priya Raman sat at Brightwave Media on Contacts
- *      and at Aster Goods here. Every ticket now names the requester's real
- *      account. Three consequences the board holds to:
+ *   1. Requesters and companies come from one shared set of accounts, so a
+ *      customer is one customer across the product. Every ticket names the
+ *      requester's real account. Three consequences the board holds to:
  *        - one company, one plan, on every card it appears on;
- *        - one company, one product, matching its Contacts row, so the
- *          header's product switcher never splits an account across pages;
+ *        - one company, one product, so the header's switcher never splits an
+ *          account across pages;
  *        - all eleven accounts appear, and the subject of a ticket still
- *          decides its product (see features/shared/product.tsx).
- *   2. Assignees are real Team members with local avatars. The block hotlinked
- *      five Unsplash faces; one person keeps one file here.
- *   3. `queue` uses Pulse's four queues (Technical, Billing, Onboarding,
- *      Account) instead of the block's ad-hoc ones, so the board agrees with
- *      the dashboard's Queue Load card.
- *   4. Ticket references are `TCK-` like every other ticket in the template,
- *      not the block's `SUP-`.
- *   5. `product` is the one added field: every page under the shell filters by
- *      the header's product switcher, and this page is no exception.
+ *          decides its product.
+ *   2. Assignees are real Team members with local avatars, never hotlinked
+ *      photos; one person keeps one file here.
+ *   3. `queue` uses the four queues (Technical, Billing, Onboarding, Account),
+ *      so the board agrees with the dashboard's Queue Load card.
+ *   4. Ticket references are `TCK-` like every other ticket in the app.
+ *   5. `product` is there because every page under the shell filters by the
+ *      header's switcher, and this page is no exception.
  *
- * The `Engineering` column is `Escalated` here — Pulse hands off to Tier 2 and
- * an Escalations team, it has no engineering org. Label only; the column id,
- * its icon and its colour are the block's.
+ * There is an `Escalated` column and no `Engineering` one: tickets are handed
+ * off to Tier 2 and an Escalations team, there is no engineering org.
  */
 
 import { type ReactNode } from "react"
@@ -124,16 +109,16 @@ export type SupportTicket = {
   /**
    * 卡片所属的作用域。
    *
-   * 模板这里是产品 id，SignalDesk 没有产品这个维度，作用域切换器按工单分类走，
-   * 而且过滤是在查询参数里做的，不在渲染期。字段留着是因为模板的演示数据还在用它，
+   * SignalDesk 没有产品这个维度，作用域切换器按工单分类走，
+   * 而且过滤是在查询参数里做的，不在渲染期。字段留着是因为演示数据还在用它，
    * 类型放宽成字符串：分类是租户自定义数据，穷举不了。
    */
   product: string
   /**
    * 处理人随卡片一起带过来。
    *
-   * 模板是从 SUPPORT_ASSIGNEES 这张写死的表按 id 查的，真实工单的处理人来自
-   * 数据库，穷举不了。带在卡片上，查表那条路留给模板自己的演示数据兜底。
+   * 真实工单的处理人来自数据库，穷举不了，所以带在卡片上；按 id 查
+   * SUPPORT_ASSIGNEES 那条路只给演示数据兜底。
    */
   assignee?: SupportAssignee
 }

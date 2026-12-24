@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-agents-3`.
- * Source: https://reui.io/r/base-nova/solution-agents-3.json (components/run-detail.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-3
- *
- * One run's full story: header with live actions, then the step trace (with
- * each step's tool calls inline) beside the row-editable run settings panel.
- * The `@container` wrapper and the `1 / @4xl:3` grid are the block's.
- *
- * 卡片顺序照 Jira / Zendesk / ServiceNow 工单详情的通行排法：
+ * 工单详情页的版面。卡片顺序：
  *
  *   左栏 2/3「这张单是什么」自上而下：描述 -> 结案报告（已解决 / 关闭才有）->
  *        AI 分析 -> AI 调查 -> 附件 -> 关联工单 -> 原始日志 -> 活动（评论 / 历史 /
- *        工时三个页签一张卡，Jira 的 Activity）。先读事实与证据，最后看过程记录。
+ *        工时三个页签一张卡）。先读事实与证据，最后看过程记录。
  *   右栏 1/3「这张单的状态」：属性（就地编辑）-> SLA 进度 -> SIEM 同步（有 Splunk
  *        告警才有）-> AI 处置（待审批的
  *        动作要人拍板，放在状态区第一屏）-> 处置剧本 -> 关注人 -> 升级。属性永远在
- *        第一屏右上，跟 Jira 的 Details 面板一个位置。
+ *        第一屏右上。
  *
- * 每块都是 `Frame stacked spacing="sm"`，跟 block 的 trace 与 facts 同一个壳。
+ * 每块都是 `Frame stacked spacing="sm"`，同一个壳。
  */
 
 import Markdown from "react-markdown"

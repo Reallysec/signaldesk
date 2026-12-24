@@ -6,9 +6,9 @@
  * 能力逐项对齐：列表（名称、描述、优先级、策略徽章、目标处理组、条件摘要、默认
  * 徽章、启停 Switch）、新建、编辑、删除、条件构建器、三个开关。
  *
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
- * 列的单元格写法取自 block 的 columns.tsx：勾选列、名称 + 副行 + 图标列、行 Switch
- * 列、编辑图标列。旧页的卡片列表与「更多」下拉不是模板模块，不保留；删除改成
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
+ * 列依次是勾选列、名称 + 副行 + 图标列、行 Switch
+ * 列、编辑图标列。旧页的卡片列表与「更多」下拉不保留；删除改成
  * DeleteConfirm 二次确认。
  */
 

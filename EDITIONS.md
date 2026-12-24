@@ -145,11 +145,12 @@ only: it adds no features and needs no license.**
 
 | | |
 |---|---|
-| Billing | Per production instance, per year |
+| Billing | Per organization, per year |
 | Channel and hours | Email, 5×8 (business days in mainland China) |
 | First-response target | 1 business day; 4 business hours for P1 (production down) |
 | Major-version upgrade assistance | Twice a year |
 | Remote assistance | 4 hours a year, for troubleshooting or configuration review |
+| On-site support | On request, billed per person-day; travel and accommodation billed separately |
 | Not included | Custom development, custom features, 24×7 coverage, Enterprise features |
 
 For pricing and orders, see [reallysec.com](https://reallysec.com/en) or write to
@@ -209,6 +210,14 @@ blocked, but each one pushes only the events it produced, so users connected to
 another instance do not see live updates. Synchronizing them is part of
 Enterprise high availability. Any multi-instance deployment also needs
 attachments on S3 / MinIO.
+
+**Does one Enterprise license cover several instances?**
+Yes. One license covers every node and environment your organization runs:
+the high-availability nodes of production, and test, staging and
+disaster-recovery deployments as well. There is no node limit. The license
+stays limited to your own organization and to the number of users in your
+order. Offline activation binds to a host, so each offline host gets its own
+activation file, issued under the same license at no extra charge.
 
 **How do I hear about new versions and security fixes?**
 On the [GitHub repository](https://github.com/reallysec/signaldesk), choose

@@ -3,7 +3,7 @@
 /**
  * 处置剧本：旧页 playbook-section.tsx 的移植。未套用时选一个已发布剧本套用；
  * 套用后步骤变成可勾选清单加进度条，步骤是套用时的快照（见后端注释）。
- * 外壳换成 solution-agents-3 的 `Frame stacked spacing="sm"`。
+ * 外壳是 `Frame stacked spacing="sm"`。
  */
 
 import { useState } from "react"

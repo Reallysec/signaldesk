@@ -1,25 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/nav-main.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. The three hardcoded `render={<a href="#" />}` slots now render
-//      TanStack Router `Link to={...}`, and the active row is derived from the
-//      URL through `useMatchRoute()` instead of the seeded `isActive` flag.
-//      Requested by the developer: the seven nav links have to navigate. This
-//      is a markup edit to a ported ReUI file, recorded here because the
-//      fidelity rule otherwise forbids it. Nothing visual changed: the same
-//      components, the same classNames, the same structure. Only the element
-//      inside `render` and the source of `isActive` differ.
-//   3. Labels go through `t(item.labelKey)` (falling back to `label` for the
-//      contacts demo row). Every `item.label` / `child.label` read below is
-//      replaced by the `navLabel` helper; the group heading "Platform" reuses
-//      the settings page's `settings.groupPlatform` key.
-//   4. The Tickets badge reads `tickets.open` from /api/dashboard/stats
-//      (useDashboardStats) instead of the dashboard demo figures, and is not
-//      rendered until the query has data.
+//
+//   1. Rows render TanStack Router `Link to={...}`, and the active row is
+//      derived from the URL through `useMatchRoute()`, not from the seeded
+//      `isActive` flag.
+//   2. Labels go through `t(item.labelKey)` (falling back to `label` for the
+//      contacts demo row). `item.label` / `child.label` are read through the
+//      `navLabel` helper; the group heading "Platform" reuses the settings
+//      page's `settings.groupPlatform` key.
+//   3. The Tickets badge reads `tickets.open` from /api/dashboard/stats
+//      (useDashboardStats), and is not rendered until the query has data.
 import { useState } from "react"
 
 import { useLanguage } from "@/context/language-provider"
@@ -53,7 +43,7 @@ import { Link, getRouteApi, useMatchRoute } from "@tanstack/react-router"
 import { NAV_GROUPS, filterNav, type NavChild, type NavItem } from "./data"
 import { ChevronRightIcon } from "lucide-react"
 
-/** 有字典键就翻译，没有（contacts 演示项）就显示模板的英文 label */
+/** 有字典键就翻译，没有（contacts 演示项）就显示英文 label */
 function useNavLabel() {
   const { t } = useLanguage()
   return (item: { label: string; labelKey?: string }) =>

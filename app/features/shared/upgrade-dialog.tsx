@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 升级弹窗 —— ReUI dialog-14（OAuth 授权确认）的骨架：顶上一条「产品 ··· 锁」的
- * 图标轨，标题 + 一句说明，两行说明条，底部「取消 / 主操作」。原区块中间那组单选
- * 卡片删了：这里没有要选的东西，只有一个去向（许可页）。与 EAC 同一个做法，跨产品一致。
+ * 升级弹窗：顶上一条「产品 ··· 锁」的
+ * 图标轨，标题 + 一句说明，两行说明条，底部「取消 / 主操作」。中间没有单选
+ * 卡片：这里没有要选的东西，只有一个去向（许可页）。与 EAC 同一个做法，跨产品一致。
  *
  * 全站只挂一个（app-shell 里），两条路弹出来是同一个框：付费动作前端直接
  * openUpgrade(...)；写请求被后端 402 拦下时 lib/api.ts 广播同一个事件兜底。

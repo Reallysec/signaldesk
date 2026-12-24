@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (endpoint-toast.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * IconPlaceholder resolved to lucide; the Dismiss label is passed in because
- * this is not a component and cannot call useLanguage. One addition: an
- * optional `action` button next to Dismiss, used to copy a freshly rotated
- * signing secret, which the backend shows once. Otherwise verbatim.
+ * The Dismiss label is passed in because this is not a component and cannot
+ * call useLanguage. The optional `action` button next to Dismiss is used to
+ * copy a freshly rotated signing secret, which the backend shows once.
  */
 
 import { CheckIcon, InfoIcon } from "lucide-react"

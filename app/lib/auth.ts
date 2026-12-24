@@ -42,6 +42,8 @@ export interface AuthUser {
   /** 安装级授权信息，随 /me 下发。仅用于隐藏 EE 入口，真门禁在后端。 */
   edition?: "COMMUNITY" | "TRIAL" | "ENTERPRISE"
   features?: string[]
+  /** 公开演示环境：顶栏显示「演示」标记 */
+  demo?: boolean
 }
 
 export async function signIn(email: string, password: string) {
@@ -67,6 +69,18 @@ export async function signIn(email: string, password: string) {
   }
 
   return data
+}
+
+/** 演示环境公开的登录账号；普通部署与取不到时都是 null */
+export async function fetchDemoLogin(): Promise<{ email: string; password: string } | null> {
+  try {
+    const { data } = await apiJson<{ demoLogin?: { email: string; password: string } | null }>(
+      "/api/auth/public-config"
+    )
+    return data?.demoLogin ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function signOut() {
@@ -144,6 +158,7 @@ function toAuthUser(data: any): AuthUser {
     preferences: data.preferences ?? {},
     edition: data.edition,
     features: data.features || [],
+    demo: data.demo === true,
   }
 }
 

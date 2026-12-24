@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Seed data for the sign-in screen.
+ * Seed data for the sign-in screen: the icons of the three social sign-in
+ * buttons.
  *
- * Ported from @reui/auth-9 · https://reui.io/blocks/auth-9
- *   Structure, field names and cell coordinates are the block's. What changed
- *   is the CONTENT, which is the one thing the fidelity clause lets a template
- *   change — and here it had to:
+ * 证言与背景客户标 2026-09-14 整体删掉（登录页不放假客户评价）。
  *
- *   1. 证言与背景客户标 2026-09-14 整体删掉（登录页不放假客户评价），
- *      这里只剩三个社交登录按钮的图标。
- *
- *   The three social providers keep their real marks. That is the sanctioned
- *   exception: a "Continue with Google" button genuinely integrates with
- *   Google, so the mark is a fact rather than an endorsement.
+ * The three social providers keep their real marks: a "Continue with Google"
+ * button genuinely integrates with Google, so the mark is a fact rather than
+ * an endorsement.
  */
 
 import type { ReactNode } from "react"
@@ -30,7 +25,7 @@ export type AuthProvider = {
   logo: ReactNode
 }
 
-/** The block's own light/dark swap, kept so a mark reads on either surface. */
+/** Light/dark swap, so a mark reads on either surface. */
 function ThemeLogo({ light, dark }: { light: ReactNode; dark: ReactNode }) {
   return (
     <>

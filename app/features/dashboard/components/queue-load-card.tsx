@@ -1,27 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/solution-ai-ops-9.json - file `components/spend-drivers.tsx`
-// Edits:
-//   1. Adapted from the block's registry JSON by hand, not through the CLI, so
-//      the block's table and chart dependencies stay out.
-//   2. IconPlaceholder replaced by the plain lucide icon its own prop names.
-//   3. shadcn `Card` replaced by ReUI `Frame dense`, on the developer's
-//      direction. This is a surface change to a ported block, and it is the
-//      largest edit in this file, so it is worth stating why it is not a
-//      regression: the block was the only Card on a page whose other surfaces
-//      are Frames, which the shared standard forbids. The header now mirrors
-//      MetricTrendChart's exactly, title over description, so the two cards in
-//      this row line their headers up. Card -> Frame, CardHeader -> FrameHeader,
-//      CardTitle -> FrameTitle, the header's `<p>` -> FrameDescription,
-//      CardAction -> a plain right-hand div, CardContent -> FramePanel. Every
-//      class inside the body is the block's own and untouched.
-//   4. Reseeded to the help desk. The block is "Spend drivers": LLM provider
-//      spend by route, in dollars, against budget caps — a support agent has no
-//      use for any of it, and one of its four rows carried a real vendor name.
-//      Structure, classes and control mix are unchanged; what moved is the copy
-//      and the seed data in `data.tsx`. It is now the queue breakdown that sits
-//      behind the Unresolved KPI: same four queues the escalation grid filters
-//      by, counts summing to that KPI's 24.
+//
+//   1. `Frame dense`, not a shadcn `Card`: every other surface on this page is
+//      a Frame, and the shared standard forbids mixing the two. The header
+//      mirrors MetricTrendChart's exactly, title over description, so the two
+//      cards in this row line their headers up.
+//   2. This is the queue breakdown that sits behind the Unresolved KPI: same
+//      four queues the escalation grid filters by, counts summing to that
+//      KPI's 24. The seed data is in `data.tsx`.
 import { Link } from "@tanstack/react-router"
 import { InfoIcon } from "lucide-react"
 
@@ -66,17 +52,17 @@ export function QueueLoadCard({
     <Frame dense className="h-full">
       {/* `items-center`, not `items-start`: View All sat pinned to the top of
           a two-line block. */}
-      {/* template standard: a card header wraps rather than crushes — `flex-wrap`
-          is what @reui/solution-agents-8 ships on its own header, and what the
-          Reports scorecard already carries. Without it the title column is the
-          only flexible child, so it floors at min-content: measured at 330px this
-          header put its description on 3 lines beside the legend. The block ships
-                `pb-2` because the header is not the bottom of its own band: under
-                it sit a 1px border and the panel's own 6px before the first control,
-                which the top has no counterpart for. Measured on Contacts at both 330
-                and 1280px, the primitive's symmetric 6px/6px renders as 8.5px above the
-                title ink against 13px below; 2px brings that to 8.5 / 9. Not a wrap
-                issue — it is the same at every width, wrapped or not. */}
+      {/* app standard: a card header wraps rather than crushes — `flex-wrap`,
+             which the Reports scorecard already carries. Without it the title
+             column is the only flexible child, so it floors at min-content:
+             measured at 330px this header put its description on 3 lines beside
+             the legend. `pb-2` because the header is not the bottom of its own
+             band: under it sit a 1px border and the panel's own 6px before the
+             first control, which the top has no counterpart for. Measured on
+             Contacts at both 330 and 1280px, the primitive's symmetric 6px/6px
+             renders as 8.5px above the title ink against 13px below; 2px brings
+             that to 8.5 / 9. Not a wrap issue — it is the same at every width,
+             wrapped or not. */}
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-[calc(var(--frame-panel-header-py)+2px)]">
         <div className="flex flex-col gap-0.5">
           <FrameTitle className="flex items-center gap-2 text-balance">
@@ -85,11 +71,7 @@ export function QueueLoadCard({
           </FrameTitle>
         </div>
         <div className="flex shrink-0 items-center gap-3 pt-0.5">
-          {/* The block ships this button with no handler, so it did nothing on
-              every click. Only the handler is added — the card's own text,
-              seed data and layout are untouched, on the owner's direction that
-              this card stays as it is. Tickets is the full list the summary
-              here is a slice of.
+          {/* Tickets is the full list the summary here is a slice of.
 
               `nativeButton={false}`: Base UI's Button defaults it to true, so
               rendering it as an anchor logged "A component that acts as a

@@ -1,22 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/nav-user.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   Nothing else is changed: no className, no structure, no seed data. The
-//   block's demo content stands until the developer directs otherwise.
-//   2. Real operator. `USER` (data.tsx, the block's Nick Bold) is replaced by
-//      the signed-in user from the `/_app` loader: name, email, avatar and
-//      initials (initialsOf, the same rule the ticket board uses, so a Chinese
-//      name shows its last two characters). Availability reads
-//      preferences.availability and writes it back through PATCH /api/auth/me;
-//      a manager also flips their own User.availableForAssignment through
-//      PATCH /api/users/:id, which the router reads. Billing is Security
-//      (/account/security), billing is not built. Sign out calls the auth
-//      store's logout. Menu text, theme names and availability names go
-//      through t(). No className or structure changed.
+//
+// The operator is the signed-in user from the `/_app` loader: name, email,
+// avatar and initials (initialsOf, the same rule the ticket board uses, so a
+// Chinese name shows its last two characters). Availability reads
+// preferences.availability and writes it back through PATCH /api/auth/me;
+// a manager also flips their own User.availableForAssignment through
+// PATCH /api/users/:id, which the router reads. The third menu item is Security
+// (/account/security), billing is not built. Sign out calls the auth
+// store's logout. Menu text, theme names and availability names go
+// through t().
 import { useState, useSyncExternalStore } from "react"
 import { Link, getRouteApi, useNavigate, useRouter } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
@@ -296,56 +289,50 @@ export function NavUser() {
       {/* Sidebar */}
       <SidebarMenuItem>
         <DropdownMenu>
-          {/* FOOTER CARD — owner's design, specified from a mockup on
-              2026-08-19 after the shipped app-shell-7 row was rejected as the
-              same user row every template repeats. Every piece is a ReUI part,
-              named:
+          {/* FOOTER CARD — owner's design, 2026-08-19. The parts:
 
-                ring on the avatar   `@reui/c-avatar-13`  (ring-2 + ring-offset-2)
-                online status dot    `@reui/c-avatar-18`  (`<AvatarBadge className="bg-success"/>`)
-                role pill            `components/reui/badge`, variant taken from
-                                     `features/team/components/columns.tsx`
+                   ring on the avatar   ring + ring-offset
+                   online status dot    `AvatarBadge`
+                   role pill            `components/reui/badge`, variant taken from
+                                        `features/team/components/columns.tsx`
 
-              The avatar turns circular here — it is `rounded-full` straight
-              from the primitive, with app-shell-7's `rounded-md` override
-              dropped, because a ring and a corner-anchored status dot only read
-              on a circle.
+                 The avatar is circular here — `rounded-full` straight from the
+                 primitive — because a ring and a corner-anchored status dot only
+                 read on a circle.
 
-              The role pill is `info-outline`, NOT the `success-light` the
-              mockup drew. Two reasons, both checked in this repo:
+                 The role pill is `info-outline`, NOT `success-light`. Two reasons,
+                 both checked in this repo:
 
-                1. The Team page already renders roles as badges and gives Admin
-                   `info-outline` (`team/components/columns.tsx`, `roleConfig`),
-                   where every role is an outline. One role has to look the same
-                   in both places, or the same person reads as two things.
-                2. Green is not free here. On this screen it already means
-                   Within SLA, Solved, Paid — and the status dot two elements to
-                   the left. A role is not a success state, and a fourth meaning
-                   for the same colour is a colour that has stopped meaning
-                   anything.
+                   1. The Team page already renders roles as badges and gives Admin
+                      `info-outline` (`team/components/columns.tsx`, `roleConfig`),
+                      where every role is an outline. One role has to look the same
+                      in both places, or the same person reads as two things.
+                   2. Green is not free here. On this screen it already means
+                      Within SLA, Solved, Paid — and the status dot two elements to
+                      the left. A role is not a success state, and a fourth meaning
+                      for the same colour is a colour that has stopped meaning
+                      anything.
 
-              The ring and the dot keep `--success`: they are one claim, that
-              Nick is online, said twice.
+                 The ring and the dot keep `--success`: they are one claim, that
+                 the operator is online, said twice.
 
-              Radius is the primitive's default (`rounded-md`, 8px) on the
-              design decision — `rounded-2xl` was tried and rejected. Every child is
-              vertically centred on the card's axis via `items-center`.
+                 Radius is the primitive's default (`rounded-md`, 8px) on the
+                 design decision — `rounded-2xl` was tried and rejected. Every child is
+                 vertically centred on the card's axis via `items-center`.
 
-              The mockup put a vertical rule between the email and the role
-              pill; the owner dropped it on 2026-08-19 — the gap alone separates
-              them.
+                 There is no vertical rule between the email and the role pill; the
+                 owner dropped it on 2026-08-19 — the gap alone separates them.
 
-              The success ring is `ring-1`, a design decision — `ring-2` read as
-              a heavy outline at a 36px avatar.
+                 The success ring is `ring-1`, a design decision — `ring-2` read as
+                 a heavy outline at a 36px avatar.
 
-              `gap-2`, not the block's `gap-2.5`: measured, the email needed 70px
-              and had 67. Four gaps at 10px against 8px gives 8px back, which is
-              what stops the operator's address truncating in a 260px
-              sidebar. The mockup this was drawn from is a wide crop; this card
-              has to hold the same five parts in 227px.
+                 `gap-2`, not `gap-2.5`: measured, the email needed 70px and had 67.
+                 Four gaps at 10px against 8px gives 8px back, which is what stops
+                 the operator's address truncating in a 260px sidebar. This card has
+                 to hold five parts in 227px.
 
-              customize: drive the dot off real presence and the pill off the
-              signed-in operator's role. */}
+                 customize: drive the dot off real presence and the pill off the
+                 signed-in operator's role. */}
           {/* SignalDesk: the pill was dropped on 2026-08-19 (see
               availability.tsx), so the role is not rendered here; it lives on
               /account/profile and the Team grid. */}
@@ -435,16 +422,13 @@ export function NavUser() {
 
               <DropdownMenuSeparator />
 
-              {/* The block ships these three with no handler, so the whole
-                  account menu did nothing. Each one is nav-shaped, so each
-                  gets a real Link — TanStack's, with `to`, per this template's
-                  routing.
+              {/* Each of these three is nav-shaped, so each gets a real Link —
+                     TanStack's, with `to`, per this app's routing.
 
-                  Profile has its own page as of 2026-08-18 (@reui/profile-3 at
-                  /account/profile). Before that it pointed at /settings, the
-                  same place as Preferences — two menu items, one destination,
-                  which reads as a broken menu the first time a buyer clicks
-                  both. Manage Accounts is the Team directory. */}
+                     Profile has its own page (/account/profile). It used to point at
+                     /settings, the same place as Preferences — two menu items, one
+                     destination, which reads as a broken menu the first time a buyer
+                     clicks both. */}
               <DropdownMenuGroup>
                 <DropdownMenuItem
                   render={<Link to="/account/profile" search={true} />}
@@ -459,17 +443,16 @@ export function NavUser() {
                   <SettingsIcon aria-hidden="true" />
                   {t("settings.notif.title")}
                 </DropdownMenuItem>
-                {/* Domain text: the block's third item is "Manage Accounts"
-                    pointing at a roster. In a help desk "Account" already means
-                    a CUSTOMER company — it is a column on the Contacts grid —
-                    so that label promises customer accounts and opened the
-                    staff list instead. It is also the person's own menu, and
-                    the sidebar already links Team, so it was a second door to
-                    one page. It is Billing now, which makes these three items
-                    exactly the three tabs of the /account section.
+                {/* Domain text: not "Manage Accounts" pointing at the staff list. In a
+                       help desk "Account" already means a CUSTOMER company, so that
+                       label promises customer accounts and opens the staff list
+                       instead. It is also the person's own menu, and the sidebar
+                       already links Team, so it would be a second door to one page.
+                       These three items are exactly the three tabs of the /account
+                       section.
 
-                    SignalDesk: billing is not built (design decision), so the
-                    third tab of /account is Security: password and TOTP. */}
+                       SignalDesk: billing is not built (design decision), so the
+                       third tab of /account is Security: password and TOTP. */}
                 <DropdownMenuItem
                   render={<Link to="/account/security" search={true} />}
                 >
@@ -528,12 +511,10 @@ export function NavUser() {
 
               <DropdownMenuSeparator />
 
-              {/* It LEAVES now. The template ships an auth screen as of
-                  2026-08-18 — @reui/auth-20 at /sign-in, outside the app shell —
-                  so the honest wiring is a navigation, not the toast that stood
-                  here because there was nowhere to go. The toast stays as the
-                  confirmation, and the sign-in page returns to `/`, so the demo
-                  is a loop rather than a one-way door. */}
+              {/* It LEAVES: the auth screen is at /sign-in, outside the app shell, so
+                     the honest wiring is a navigation, not just a toast. The toast stays
+                     as the confirmation, and the sign-in page returns to `/`, so this is
+                     a loop rather than a one-way door. */}
               <DropdownMenuItem
                 onClick={async () => {
                   // 先让后端清 cookie，再走：先跳的话 /_app 的 loader 可能还拿着旧会话

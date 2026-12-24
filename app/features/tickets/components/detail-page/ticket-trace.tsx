@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-agents-3`.
- * Source: https://reui.io/r/base-nova/solution-agents-3.json (components/run-trace.tsx)
- * Preview: https://reui.io/preview/base/solution-agents-3
+ * 工单时间线（GET /api/tickets/:id 的 timeline）：a Timeline, one item per
+ * record, each record's detail folded in a nested `Frame stacked dense`
+ * Collapsible. 外面的 Frame 壳由活动卡片（activity-frame.tsx）提供。
  *
- * The block's Step Trace: a ReUI Timeline, one item per step, each step's
- * detail folded in a nested `Frame stacked dense` Collapsible. Classes
- * verbatim. 外面的 Frame 壳由活动卡片（activity-frame.tsx）提供。
- *
- * 数据换成工单时间线（GET /api/tickets/:id 的 timeline）：
- *   step            -> 一条时间线记录，按时间正序（最早在上，跟 block 的 step 1..n 一致）
- *   step.title      -> 动作的中文名（status.* / detail.timeline.* 键），duration -> 发生时间
- *   completed/active/failed -> 已发生 / 最后一条 / SLA_BREACHED 那条红色
- *   tool calls 折叠区 -> 记录的 description，加 metadata 的键值对；COMMENTED 记录
- *                       对上同一秒的评论正文
- *   block 里失败步骤的 Alert + Retry -> SLA_BREACHED 记录带 destructive Alert，
- *                       没有可重试的动作，Alert 不带 AlertAction
+ *   - 按时间正序，最早在上。
+ *   - 标题是动作的中文名（status.* / detail.timeline.* 键），旁边是发生时间。
+ *   - 指示灯：已发生 / 最后一条 / SLA_BREACHED 那条红色。
+ *   - 折叠区是记录的 description，加 metadata 的键值对；COMMENTED 记录
+ *     对上同一秒的评论正文。
+ *   - SLA_BREACHED 记录带 destructive Alert，没有可重试的动作，不带 AlertAction。
  */
 
 import { Fragment, useMemo } from "react"
@@ -187,7 +181,7 @@ export function TicketTimeline({
   const { t} = useLanguage()
   const dateLocale = useDateLocale()
 
-  // 接口按时间倒序给，block 的 step 是正序的，翻过来
+  // 接口按时间倒序给，这里要正序，翻过来
   const steps = useMemo(() => [...timeline].reverse(), [timeline])
 
   return (

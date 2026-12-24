@@ -4,11 +4,11 @@
  * 周期工单：旧页 src/features/automation/components/recurring-tab.tsx 的移植。
  *
  * 能力逐项对齐：全量列表（名称、说明、工单模板、cron + 时区、上次执行、累计建单、
- * 上次失败原因、启停）、新建、编辑、立即执行、启停、删除。旧页的卡片列表不是模板
- * 模块，不保留；行菜单拆成三个图标按钮（立即执行 / 编辑 / 删除），启停改成行 Switch，
+ * 上次失败原因、启停）、新建、编辑、立即执行、启停、删除。旧页的卡片列表
+ * 不保留；行菜单拆成三个图标按钮（立即执行 / 编辑 / 删除），启停改成行 Switch，
  * 删除改成 DeleteConfirm 二次确认。
  *
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
  * 列写法照 features/settings/announcements/announcements-panel.tsx。
  */
 

@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/ledger-columns.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 资产台账的列定义。
  *
- * 改了什么：
- *   1. 列换成旧页 src/features/assets 的：资产（名称 + 类型图标 tile）、类型、
+ *   1. 列同旧页 src/features/assets：资产（名称 + 类型图标 tile）、类型、
  *      重要度（`*-light`）、IP / 主机名、负责人 / 部门、在办工单、状态（`*-outline`）。
- *      block 的缩略图 tile 换成仓库通行的 TileIcon（features/shared/tile-icon.tsx）。
- *   2. 行菜单换成查看 / 编辑 / 删除；增删改按后端 requireRoles 只给管理员。
- *   3. IconPlaceholder 换 lucide 直引；`icon-sm` 触发器改 `icon`（本模板 32px）。
+ *      图标 tile 是仓库通行的 TileIcon（features/shared/tile-icon.tsx）。
+ *   2. 行菜单是查看 / 编辑 / 删除；增删改按后端 requireRoles 只给管理员。
+ *   3. 行菜单触发器用 `icon`（全站控件 32px）。
  *   4. 文案走调用方传进来的 t（列工厂不是组件，拿不到 context）。
  */
 import { type ColumnDef, type Row } from "@tanstack/react-table"

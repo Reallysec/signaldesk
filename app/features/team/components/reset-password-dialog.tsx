@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
  * 管理员给某个成员重置密码。壳照 settings/components/add-domain-dialog.tsx
- * （同一模板的小对话框 + FieldGroup + useFormErrors）。
+ * （同样的小对话框 + FieldGroup + useFormErrors）。
  *
  * 校验规则照后端 server/lib/password-policy.ts（8 位、大小写、数字、特殊字符），
  * 后端 passwordSchema 才是真门禁。「生成」复用邀请抽屉那种临时密码；重置成功后密码在 toast 里给出一次，

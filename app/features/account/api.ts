@@ -4,7 +4,7 @@
  * 账户页数据层：当前用户资料、通知偏好、改密码、TOTP 2FA。
  *
  * 资料与偏好都落在 /api/auth/me 上：GET 读，PATCH 写（name / avatar / phone /
- * preferences / emailNotifications / pushNotifications）。模板 profile-3 多出来的
+ * preferences / emailNotifications / pushNotifications）。资料页多出来的
  * 字段（preferredName、时区、语言等）后端没有列，统一塞进 preferences.profile，
  * 通知矩阵塞进 preferences.notifications。
  */
@@ -18,7 +18,7 @@ export const accountKeys = {
 
 // ── 类型 ──
 
-/** preferences.profile：模板 profile-3 的非后端列，原样存 */
+/** preferences.profile：没有后端列的资料字段，原样存 */
 export interface ProfilePrefs {
   preferredName?: string
   website?: string

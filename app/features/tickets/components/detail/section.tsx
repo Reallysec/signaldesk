@@ -3,10 +3,10 @@
 /**
  * 详情面板的排版原语，抽屉与详情页共用。
  *
- *   `Section` 默认是 @reui/sheet-11 的 Section（抽屉里那种 px-5 py-4 小标题），
- *   传 `frame` 时换成 solution-agents-3 详情页那种 `Frame stacked spacing="sm"`
- *   卡片：FrameHeader 放标题与动作，FramePanel 放内容。七个子面板不用各写两遍。
- *   `FactRow` -> @reui/sheet-11's FactRow and its two-column grid
+ *   `Section` 默认是抽屉里那种 px-5 py-4 小标题，传 `frame` 时换成详情页那种
+ *   `Frame stacked spacing="sm"` 卡片：FrameHeader 放标题与动作，FramePanel
+ *   放内容。七个子面板不用各写两遍。
+ *   `FactRow` 是两列网格里的一行标签 + 值。
  */
 
 import type { ReactNode } from "react"

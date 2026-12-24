@@ -3,6 +3,7 @@
 import { prisma } from '../lib/prisma'
 import { type AuditType } from '../domain/enums'
 import { logger } from '../lib/logger'
+import { isDemoMode } from '../lib/demo'
 import type { AuditSeverity } from '@prisma/client'
 
 export interface AuditEntry {
@@ -78,8 +79,9 @@ function toCreateData(raw: AuditEntry) {
     resourceName: entry.resourceName,
     before: entry.before as any,
     after: entry.after as any,
-    ipAddress: entry.ipAddress,
-    userAgent: entry.userAgent,
+    // 演示账号由所有访客共用，记下来的来源会被其他访客在审计日志里看到
+    ipAddress: isDemoMode() ? undefined : entry.ipAddress,
+    userAgent: isDemoMode() ? undefined : entry.userAgent,
     method: entry.method,
     path: entry.path,
     success: entry.success ?? true,

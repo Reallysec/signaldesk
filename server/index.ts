@@ -38,6 +38,7 @@ import { eeHooks } from './ee-hooks'
 import { loadEe } from './ee-loader'
 import { startSoc } from './services/soc'
 import { CORE_ROUTES } from './route-table'
+import { demoGuard } from './middleware/demo-guard'
 
 // 全局上限取「最大的上传路由 + 余量」——附件 20MB 是目前的天花板。
 const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES) || 25 * 1024 * 1024
@@ -91,6 +92,9 @@ app.use('*', rejectNulBytes({ skip: (path) => path.startsWith('/api/alerts/webho
 
 // 路由里 c.req.json() 解析失败（客户端发了坏 JSON）回 400；服务端自己的 SyntaxError 仍是 500
 app.use('*', jsonBodyErrors())
+
+// 公开演示模式（DEMO_MODE=true）只放行工单处置类写操作，平时直接放过
+app.use('*', demoGuard())
 
 // 全局错误处理
 app.onError(errorHandler)

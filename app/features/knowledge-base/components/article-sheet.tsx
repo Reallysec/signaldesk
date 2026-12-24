@@ -3,33 +3,28 @@
 /**
  * The panel behind a guide link.
  *
- * `card-20` ships every guide as `<a href="#">` - a link that goes nowhere,
- * which is the one thing this template's Definition of done forbids outright.
- * The links are nav-shaped, so a toast would be a lie; they had to open
+ * The links are nav-shaped, so a toast would be a lie; they have to open
  * something real.
  *
- * This is the house detail sheet, the same one the Escalation Queue, Contacts,
- * Team and Tickets panels use: the shared `SheetContent` shell with its `!`
- * marks, @reui/sheet-11's `Section` and `FactRow`, and @reui/event-calendar-2's
- * `bg-muted border-t` action bar. Shell geometry, widths and `!` marks are
- * untouched.
+ * This is the house detail sheet, the same one the Team and Tickets panels
+ * use: the shared `SheetContent` shell with its `!` marks, `Section` and
+ * `FactRow`, and the `bg-muted border-t` action bar.
  *
- * 取舍：模板抽屉里能从真实字段映射的留下，映射不了的整块去掉，不留空壳：
+ * 取舍：能从真实字段映射的才放，映射不了的不留空壳：
  *
- *   Visibility badge     去掉。没有 internal/public 字段，SOC 知识库全是内部的。
- *   Verification badge   换成状态徽章 DRAFT / PUBLISHED / ARCHIVED，档位跟工单
+ *   Visibility badge     没有。没有 internal/public 字段，SOC 知识库全是内部的。
+ *   状态徽章             DRAFT / PUBLISHED / ARCHIVED，档位跟工单
  *                        表的状态徽章同一套 `*-outline`。
- *   Freshness Alert      去掉。没有 verifiedOn，编一个日期就是撒谎。
- *   In this article      去掉。正文是 Markdown 字符串，没有带 id 的结构化章节
+ *   Freshness Alert      没有。没有 verifiedOn，编一个日期就是撒谎。
+ *   In this article      没有。正文是 Markdown 字符串，没有带 id 的结构化章节
  *                        可以滚过去；按标题解析一遍目录不值当。
- *   Body                 `react-markdown` 渲染 content，段落、列表、代码块套
- *                        模板原来给 paragraph / steps / code 三种 block 的类名，
- *                        callout 没有 Markdown 对应物，Alert 组件随之不再引。
- *   Attachments          保留名字、类型、大小。没有下载接口，所以没有下载按钮：
- *                        按钮弹一个「下载已开始」的 toast 是模板那种到不了的链接。
+ *   Body                 `react-markdown` 渲染 content，段落、列表、代码块的类名
+ *                        见 features/shared/markdown.tsx。
+ *   Attachments          名字、类型、大小。没有下载接口，所以没有下载按钮：
+ *                        按钮弹一个「下载已开始」的 toast 是骗人的。
  *   Usage                viewCount 与 helpfulCount 直接对上，沉在最底下。
- *   Was this helpful     模板明说不要（客户端家具），但后端有 feedback 接口且这
- *                        是任务要求，所以加回 action bar：有用 / 没用两个按钮。
+ *   Was this helpful     后端有 feedback 接口且这是任务要求，所以放在 action bar：
+ *                        有用 / 没用两个按钮。
  *
  * 数据由抽屉自己拉：列表接口没有正文，`?article=id` 出现时才打详情接口。详情
  * 接口每次调用 viewCount 自增，所以 staleTime 放在 api.ts 里给了五分钟。
@@ -103,7 +98,6 @@ import { copyText } from "@/lib/clipboard"
 
 const appRoute = getRouteApi("/_app")
 
-// @reui/sheet-11 `Section`, verbatim.
 function Section({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 px-5 py-4">
@@ -217,8 +211,8 @@ export function ArticleSheet({
         initialFocus={false}
         className="inset-y-4! right-4! left-auto z-50 flex h-[calc(100svh-2rem)]! w-[min(34rem,calc(100vw-2rem))]! max-w-[34rem]! flex-col gap-0 overflow-hidden rounded-xl border-0! bg-popover p-0 outline-none"
       >
-        {/* Header - @reui/sheet-11's `min-h-11 px-5` bar. The placement path is
-            text, not a breadcrumb link: there is no per-category route. */}
+        {/* Header: the `min-h-11 px-5` bar. The placement path is text, not a
+            breadcrumb link: there is no per-category route. */}
         <SheetHeader className="shrink-0 gap-0 border-b p-0">
           <div className="flex min-h-10 items-center justify-between gap-2 px-5">
             <span className="inline-flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -373,7 +367,7 @@ export function ArticleSheet({
               </ScrollArea>
             </div>
 
-            {/* @reui/event-calendar-2's action bar. Copy link and Copy
+            {/* Action bar. Copy link and Copy
                 article text are terminal, which is the one case the standard
                 allows a toast seam; the two feedback buttons hit the real
                 endpoint and lock after one vote per article. 编辑与删除靠左

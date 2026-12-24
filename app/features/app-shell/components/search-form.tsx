@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/app-shell-7.json - file `components/search-form.tsx`
-// Edits:
-//   1. Relocated from src/components/blocks/app-shell-7/components/ to
-//      src/features/app-shell/components/. The whole directory moved together,
-//      so every relative import is the block's own and unchanged.
-//   2. The dialog gets a result list under the block's input: tickets and
-//      knowledge articles from useGlobalSearch (GET /api/tickets?search=,
-//      GET /api/knowledge?search=), plus sidebar pages whose label matches.
-//      Rows are `Item` from @/components/ui/item rendered as router Links;
-//      ArrowUp / ArrowDown / Enter move and pick, Esc is the Dialog's own.
-//      Button, placeholder, title and description go through t(). The
-//      sidebar button, the Dialog shell, the input and every className the
-//      block shipped are unchanged.
+//
+// The dialog has a result list under the input: tickets and knowledge
+// articles from useGlobalSearch (GET /api/tickets?search=,
+// GET /api/knowledge?search=), plus sidebar pages whose label matches.
+// Rows are `Item` from @/components/ui/item rendered as router Links;
+// ArrowUp / ArrowDown / Enter move and pick, Esc is the Dialog's own.
+// Button, placeholder, title and description go through t().
 import { useWorkspacePrefs } from "@/features/account/workspace-prefs"
 import {
   useEffect,

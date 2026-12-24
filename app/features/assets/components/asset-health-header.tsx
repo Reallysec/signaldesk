@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/stats-header.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 台账健康条。
  *
- * 改了什么：
- *   1. 左格 Total Stock Value 换成在用率（在用 / 总数），右格 SKU 数换成资产数。
- *   2. 健康条按后端 ASSET_STATUSES 分段：在用 / 维护中 / 停用 / 已退役，block 是
- *      三段，这里跟枚举走四段；颜色表在 ../data.ts。
+ *   1. 左格是在用率（在用 / 总数），右格是资产数。
+ *   2. 健康条按后端 ASSET_STATUSES 分四段：在用 / 维护中 / 停用 / 已退役；
+ *      颜色表在 ../data.ts。
  *   3. 文案走 useLanguage()。
  *   4. 计数来自 GET /api/assets 带回的 summary（整本台账），不从当前页算。
  */

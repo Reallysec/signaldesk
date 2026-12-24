@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/solution-ai-ops-1.json - file `components/data.tsx`
-// Edits:
-//   1. Only the TicketMetric slice is taken. The block's chart config,
-//      routing rules, timeline and grid rows stay behind, because Pulse mounts
-//      the KPI row and nothing else from it.
-//   2. IconPlaceholder replaced by the plain lucide icons its own props name.
-//      The block was adapted from its registry JSON by hand rather than
-//      through the CLI, so nothing performed that swap for us.
-//   3. Reseeded to the help desk on the developer's direction, and extended
-//      from three records to four. These are the tiles the domain research
-//      puts on a support dashboard: counts of what exists right now, not
-//      period averages. Unresolved reads 24 to agree with the Tickets nav
-//      badge, which counts the same set.
+//
+// The KPI tiles: counts of what exists right now, not period averages.
+// Unresolved reads 24 to agree with the Tickets nav badge, which counts the
+// same set.
 import { type ReactNode } from "react"
 import {
   CircleCheckIcon,
@@ -36,16 +27,14 @@ export const trendDownIcon = (
 /**
  * Every number the dashboard shows, split by product.
  *
- * The block hard-coded the display strings ("24", "-8.3%", "118 of 402"), so
- * the cards could not answer the header's product switcher. They are raw
- * figures now and the cards derive their text, which means the all-products
- * view is the SUM of its parts rather than a fourth set of numbers that
- * happens to sit near them. Filter to a product and every figure on the page
- * still adds up.
+ * They are raw figures and the cards derive their text, so the cards can answer
+ * the header's product switcher. It also means the all-products view is the SUM
+ * of its parts rather than a fourth set of numbers that happens to sit near
+ * them. Filter to a product and every figure on the page still adds up.
  *
- * The splits were chosen so the all-products totals match what the block
- * shipped, to the digit: 24 unresolved, 6 unassigned, 6 overdue, 2 breaching,
- * 38 solved, 18 first-contact, 118 of 402 surveys, 94.2 CSAT.
+ * The splits add up to these all-products totals: 24 unresolved, 6 unassigned,
+ * 6 overdue, 2 breaching, 38 solved, 18 first-contact, 118 of 402 surveys, 94.2
+ * CSAT.
  *
  * customize: replace with the buyer's aggregates, one row per product.
  */
@@ -70,7 +59,7 @@ export interface ProductFigures {
   }
 }
 
-// 模板假数据。按产品拆分的这层已经没人读了：作用域换成工单分类后，这些数字
+// 演示假数据。按产品拆分的这层已经没人读了：作用域换成工单分类后，这些数字
 // 跟分类对不上，第 4 期本页接真实接口时会整体替换，眼下只把三份加总当全量用。
 const FIGURES_BY_PRODUCT: Record<string, ProductFigures> = {
   "web-app": {
@@ -183,9 +172,9 @@ export interface TicketMetric {
 }
 
 /**
- * Derived, not seeded. The block shipped these as four fixed cards; they now
- * read whichever product the header is scoped to, so the KPI row and the
- * Queue Load card beneath it can never disagree.
+ * Derived, not seeded. The four cards read whichever product the header is
+ * scoped to, so the KPI row and the Queue Load card beneath it can never
+ * disagree.
  */
 export function ticketMetricsFor(): TicketMetric[] {
   const f = figuresFor()
@@ -252,20 +241,12 @@ export function ticketMetricsFor(): TicketMetric[] {
 }
 
 // ── First Contact Resolution trend ───────────────────────────────────────────
-// Source: https://reui.io/r/base-nova/solution-analytics-8.json - file `components/data.tsx`
-// Edits:
-//   1. Only the trend slice is taken: TrendPoint, TREND, PeriodValue, PERIODS,
-//      chartConfig, AlertRuleStatus, alertRuleStatusVariant and ALERT_RULE.
-//   2. The alert owner keeps its name and initials but drops the block's
-//      `avatar` field, which pointed at a remote Unsplash photo. Remote image
-//      URLs are forbidden in this template, and the card already renders the
-//      initials fallback when `avatar` is absent, so this uses the block's own
-//      supported branch rather than a new one.
-//   3. Reseeded to the help desk on the developer's direction. The metric is
-//      First Contact Resolution: the share of tickets solved with a single
-//      agent reply. It was chosen because it is a percentage that lives in the
-//      same 40 to 80 band the block's Y axis, ticks and 55% alert threshold
-//      already assume, so the seed changes and the markup does not.
+//   1. The alert owner carries a name and initials but no `avatar`: remote
+//      image URLs are forbidden in this app, and the card renders the initials
+//      fallback when `avatar` is absent.
+//   2. The metric is First Contact Resolution: the share of tickets solved with
+//      a single agent reply. It is a percentage that lives in the 40 to 80
+//      band the Y axis, ticks and 55% alert threshold assume.
 
 export type TrendPoint = { week: string; rate: number; rateArea: number }
 
@@ -292,7 +273,7 @@ export const PERIODS: { value: PeriodValue; label: string; weeks: number }[] = [
   { value: "12w", label: "Last 12 weeks", weeks: 12 },
 ]
 
-// 两条序列：新建走模板原来那条 teal 线加面积渐变，已解决用主题的 chart-2。
+// 两条序列：新建是 teal 线加面积渐变，已解决用主题的 chart-2。
 // 颜色都取自主题变量而不是写死色值，深浅色主题各自成立
 export const chartConfig = {
   rate: {
@@ -329,27 +310,15 @@ export const ALERT_RULE = {
 }
 
 // ── Queue Load ───────────────────────────────────────────────────────────────
-// Source: https://reui.io/r/base-nova/solution-ai-ops-9.json - file `components/data.ts`
-// Edits:
-//   1. Only the spend-drivers slice is taken: the item type, the state union,
-//      the state label map and the four rows. The block's cost stats, burn
-//      series and activity rows stay behind.
-//   2. Reseeded to the help desk. The block ships LLM provider spend — routes,
-//      assistant reasoning, embeddings, budget caps — none of which exists on a
-//      support desk, so an agent reading it could only ask what it was for. One
-//      of its four rows was also "Northstar Claude Pool", putting a real vendor
-//      name inside an invented product.
+// A total, a segmented share bar, four rows of name + subtitle + figure + state
+// badge, and a footnote: the breakdown a help desk wants next to its Unresolved
+// count — how the open tickets sit across the queues, and which queue has
+// slipped past its SLA.
 //
-//      The SHAPE is untouched: a total, a segmented share bar, four rows of
-//      name + subtitle + figure + state badge, and a footnote. Onto that shape
-//      goes the breakdown a help desk actually wants next to its Unresolved
-//      count — how the open tickets sit across the queues, and which queue has
-//      slipped past its SLA.
-//
-//      The four queues are the same four the escalation grid filters by, and
-//      the counts sum to 24, which is the Unresolved KPI at the top of this
-//      dashboard and the Tickets badge in the sidebar. A dashboard whose own
-//      numbers disagree reads as fake.
+// The four queues are the same four the escalation grid filters by, and
+// the counts sum to 24, which is the Unresolved KPI at the top of this
+// dashboard and the Tickets badge in the sidebar. A dashboard whose own
+// numbers disagree reads as fake.
 
 export interface QueueLoadItem {
   queue: string

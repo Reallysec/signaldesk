@@ -62,7 +62,7 @@ import {
 } from "./api"
 import { AuditIntegrityActions } from "./audit-integrity"
 
-/** 同 settings-grid：模板出厂的行高 */
+/** 同 settings-grid：默认行高 */
 const BODY_ROW_CLASS = "[&>td]:h-14"
 const PAGE_SIZE = 25
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 品牌色（设置 → 通用）。模板 settings-3 的 ColorPicker 改成受控：
+ * 品牌色（设置 → 通用）。受控：
  * 值是 #rrggbb 或空串（空 = 默认，邮件页眉用内置深灰、门户用主题色）。
  * 这个颜色只作用门户与邮件页眉，不改坐席后台的 --primary。
  */

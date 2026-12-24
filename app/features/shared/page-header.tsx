@@ -18,12 +18,11 @@
  *      Each page's primary action moved UP here out of its card, so a page
  *      has exactly one primary button rather than two.
  *
- * Type is measured off the sibling template in production, not guessed: 14px
- * on every crumb, muted for the trail and `--foreground` for the page itself,
- * 6px between crumbs — the Breadcrumb primitive's own defaults. The one
- * departure is `font-medium` on the current page, on the owner's direction:
- * the sibling leaves it at 400, and at this size the page name needed the
- * half-step to read as the page's own title.
+ * Type: 14px on every crumb, muted for the trail and `--foreground` for the
+ * page itself, 6px between crumbs — the Breadcrumb primitive's own defaults.
+ * The one departure is `font-medium` on the current page, on the owner's
+ * direction: at 400 and this size the page name needed the half-step to read as
+ * the page's own title.
  *
  * The `<h1>` is `sr-only` and sits beside the breadcrumb rather than wrapping
  * it: `BreadcrumbPage` is a plain span with no `render` prop, and a <nav>

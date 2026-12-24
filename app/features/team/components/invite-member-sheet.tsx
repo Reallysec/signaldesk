@@ -1,22 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Provenance: MIXED from ReUI, the same composition as this template's
- * `features/contacts/components/add-contact-sheet.tsx` and
- * `features/exceptions/components/add-exception-sheet.tsx`, so every create
- * panel in the app is one object.
+ * The same composition as `features/tickets/components/add-ticket-sheet.tsx`,
+ * so every create panel in the app is one object.
  *
- *   SheetContent shell -> @reui/sheet-8's floating `inset-y-4 right-4` panel,
- *                         `SheetHeader` title over description, `ScrollArea`
- *                         body, sticky two-button `SheetFooter` on
- *                         `border-t bg-muted`. Class strings verbatim.
- *   Form rows          -> @reui/dialog-13's create form: `FieldGroup gap-4`,
- *                         `grid gap-3 sm:grid-cols-2` rows, `Field gap-1.5`,
- *                         `FieldLabel`, `InputGroup` with an
- *                         `InputGroupAddon`/`InputGroupText` icon.
- *
- * Validation is the template's one pattern: `features/shared/use-form-errors`
- * plus ReUI's `FieldError`, error key === the control's DOM id, submit always
+ * Validation is the app's one pattern: `features/shared/use-form-errors`
+ * plus `FieldError`, error key === the control's DOM id, submit always
  * enabled, `noValidate` on the form.
  *
  * One sheet serves both Invite people and the row menu's Edit: pass `source`
@@ -30,7 +19,7 @@
  *   emailInvite（租户有启用的 EMAIL 渠道）时不收密码：后端建号并发设密码链接，
  *   受邀人自己在 /accept-invite 设。
  *   编辑：姓名、角色、状态、分组。邮箱与用户名后端不让改，只读显示。
- *   模板的 Job title 与 Access 两个字段没有对应，删掉。
+ *   没有 Job title 与 Access 两个字段：后端没有对应。
  */
 
 import { useState, type FormEvent } from "react"

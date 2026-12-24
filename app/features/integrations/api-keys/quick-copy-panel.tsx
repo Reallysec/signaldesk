@@ -1,20 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `form-8`.
- * Source: https://reui.io/r/base-nova/form-8.json (components/quick-copy-panel.tsx)
- * Preview: https://reui.io/preview/base/form-8
- *
- * Structure, class strings and control mix are the block's. What changed:
- *
- *   - `"use client"` stripped; `IconPlaceholder` replaced by the lucide icon
- *     it named.
- *   - "Quick Copy" (env block per framework) became 接入示例: the Select picks
- *     an endpoint (create / get ticket, ingest alert) and the panel shows its
- *     curl snippet; data in ./data.ts. The `=`-split env highlighting of
- *     SnippetLine became a plain line with `#` comments dimmed.
- *   - Stack icons dropped (endpoints have none); the option's second line is
- *     the scope the endpoint requires.
+ * 接入示例: the Select picks an endpoint (create / get ticket, ingest alert)
+ * and the panel shows its curl snippet; data in ./data.ts. `#` comments are
+ * dimmed. The option's second line is the scope the endpoint requires.
  */
 
 import type { ReactNode } from "react"

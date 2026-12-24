@@ -1,32 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `chart-15`.
- * Source: https://reui.io/r/base-nova/chart-15.json (components/chart.tsx)
- * Preview: https://reui.io/preview/base/chart-15
+ * 三张带走势的指标卡。
  *
- * Structure verbatim: `Frame` → `FramePanel className="space-y-5"` → the
- * coloured icon + title row, then the `flex items-end justify-between` pairing
- * of the period/value column with a `h-16 w-full max-w-40` `ResponsiveContainer`.
- * The `AreaChart`, its `linearGradient` stops at 0.3 and 0.05, the dashed
- * `Tooltip` cursor, `type="monotone"`, `strokeWidth={2}`, `dot={false}` and the
- * white-ringed `activeDot` are all the block's.
- *
- * Mechanical
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *   3. `gap-4` → `gap-5`, `variant="ghost"` → `dense`, `max-w-6xl` dropped:
- *      template standards, same as every other card on this page.
- *
- * 数据（本轮改动）
- *   4. 三张卡读 GET /api/dashboard/reports/monthly：解决率 =
+ *   1. 三张卡读 GET /api/dashboard/reports/monthly：解决率 =
  *      (totalResolved + totalClosed) / totalCreated，平均处理时长 =
  *      avgResolutionMinutes，CSAT = csat.avgScore。没有工单 / 没有回收的评价时
- *      显示「暂无数据」，不编数字。模板的「vs 上月」那行后端没有对比值，去掉。
- *   5. 走势：GET /api/dashboard/trends 的 tickets 逐日新建 / 解决两条画在解决率卡
+ *      显示「暂无数据」，不编数字。没有「vs 上月」一行：后端没有对比值。
+ *   2. 走势：GET /api/dashboard/trends 的 tickets 逐日新建 / 解决两条画在解决率卡
  *      （两条 Area，同一张图）；resolution / csat 两条序列（services/report-metrics.ts 的
  *      computeDailySeries）画在处理时长卡与 CSAT 卡。没数的日子留 null 断开，不补 0，
  *      否则「当天没结案」会被画成「处理时长为零」。
+ *   3. `gap-5` 与 `dense` 是全站标准，跟这页其他卡片一致。
  */
 
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts"
@@ -236,7 +221,7 @@ export function OperationalMetrics({
                         </defs>
 
                         {/* Recharts 默认 Y 轴从 0 起，逐日计数量级小，贴合数据域才看得出起伏；
-                            `hide` 保持 block 原样不画轴 */}
+                            `hide` 不画轴 */}
                         <YAxis hide domain={["dataMin", "dataMax"]} />
 
                         <Tooltip

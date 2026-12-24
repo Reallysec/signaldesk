@@ -1,31 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-ai-ops-2`.
- * Source: https://reui.io/r/base-nova/solution-ai-ops-2.json (components/provider-settings.tsx)
- * Preview: https://reui.io/preview/base/solution-ai-ops-2
+ * 模型配置面板，数据是 GET /api/configs/ai。
  *
- * Structure, row order, class strings and control mix are the block's. What
- * changed:
- *
- *   - `"use client"` stripped; `IconPlaceholder` replaced by the lucide icons
- *     it named; the block's seed `data.tsx` replaced by GET /api/configs/ai.
- *   - Card header: the block's route Select, Export and Save are gone (there is
- *     no route dimension and every row action saves itself). Test All stays
- *     and runs POST /:id/test on every row that has a key; the second
- *     ButtonGroup now holds the create button, since the page header lives on
- *     the /settings layout route.
- *   - KPI cards: "Ready providers" became enabled / total configs; "Guarded
- *     fallbacks" became the default config (name, provider, last test). Their
- *     surface is the template's KPI card (dashboard ticket-metric-cards:
- *     Frame dense + big number + Separator + two description lines), not the
- *     block's `FramePanel p-3.5!` widget. Design decision.
- *   - Row: the priority menu became a "set default" button (the backend has no
- *     priority); Switch drives PATCH status; the row menu is edit / test /
- *     set default / enable-disable / delete. A row without an API key shows
- *     Connect, which opens the edit sheet, instead of the block's dialog.
- *   - Named control-size standards: `size="sm"` -> default, `icon-xs` -> icon,
- *     Badge sm -> default.
+ *   - Card header: no Save, because every row action saves itself. Test All
+ *     runs POST /:id/test on every row that has a key; the second ButtonGroup
+ *     holds the create button, since the page header lives on the /settings
+ *     layout route.
+ *   - KPI cards: enabled / total configs, and the default config (name,
+ *     provider, last test). Their surface is the app's KPI card (dashboard
+ *     ticket-metric-cards: Frame dense + big number + Separator + two
+ *     description lines). Design decision.
+ *   - Row: a "set default" button (the backend has no priority); Switch drives
+ *     PATCH status; the row menu is edit / test / set default /
+ *     enable-disable / delete. A row without an API key shows Connect, which
+ *     opens the edit sheet.
  *   - Delete confirm is the AlertDialog the ticket drawer's DeleteConfirm uses.
  */
 
@@ -108,7 +97,7 @@ function rowStatus(config: AiConfig): RowStatus {
   return "active"
 }
 
-// template standard: status badges are `*-outline` (the block ships `*-light`)
+// app standard: status badges are `*-outline`
 const STATUS_META: Record<RowStatus, { key: string; variant: BadgeProps["variant"] }> = {
   active: { key: "common.enabled", variant: "success-outline" },
   inactive: { key: "common.disabled", variant: "outline" },
@@ -136,7 +125,7 @@ function ProviderLogo({ children }: { children: ReactNode }) {
   )
 }
 
-/** 服务商没有品牌图标，用名字首字母顶住 block 的 logo 位 */
+/** 服务商没有品牌图标，用名字首字母顶住 logo 位 */
 function ProviderMark({ provider }: { provider: string }) {
   return (
     <span className="text-xs font-semibold uppercase text-muted-foreground">
@@ -170,7 +159,7 @@ function ProviderActionsMenu({
         render={
           <Button
             aria-label={`${config.name} ${t("common.actions")}`}
-            // template standard: 32px controls (block ships icon-xs)
+            // app standard: 32px controls
             size="icon"
             type="button"
             variant="outline"
@@ -237,7 +226,7 @@ function ProviderRow({
   const needsKey = status === "missing_key"
   const isConnected = config.status === "ACTIVE"
 
-  // 副行：打码的 Key 占 block 的 mono id 位，其后是服务商与描述；
+  // 副行：打码的 Key 占等宽的 id 位，其后是服务商与描述；
   // 第二行是旧页的统计（请求次数 / Tokens / 上次测试），有才显示
   const stats = [
     config.totalRequestsMade > 0 ? t("ai.statsRequests", String(config.totalRequestsMade)) : null,
@@ -285,7 +274,7 @@ function ProviderRow({
         </ItemDescription>
       </ItemContent>
       <ItemActions className="basis-full justify-end gap-2 pt-2 sm:basis-auto sm:self-center sm:pt-0">
-        {/* template standard: 32px controls (block ships size="sm") */}
+        {/* app standard: 32px controls */}
         <Button
           className="hidden md:inline-flex"
           disabled={needsKey || testing}
@@ -584,7 +573,7 @@ export function ProviderSettings({
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
               <ButtonGroup>
-                {/* template standard: 32px controls (block ships size="sm") */}
+                {/* app standard: 32px controls */}
                 <Button
                   disabled={testingId !== null || configs.length === 0}
                   onClick={handleTestAll}

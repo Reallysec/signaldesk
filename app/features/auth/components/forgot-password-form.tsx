@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 忘记密码：旧前端 forgot-password-form.tsx 的移植，换成 auth-9 的字段与按钮。
+ * 忘记密码：旧前端 forgot-password-form.tsx 的移植，字段与按钮同登录页。
  * 后端为防枚举无论邮箱是否存在都回成功，前端统一展示「已发送」。
  */
 

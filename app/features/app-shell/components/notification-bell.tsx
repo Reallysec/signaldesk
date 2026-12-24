@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Adapted from 21st `@ruixen.ui/notification-inbox-popover`.
- * Source: https://21st.dev/@ruixen.ui/components/notification-inbox-popover
- *
- * Layout kept: All / Unread tabs with the count, mark-all on the right, icon + title + time
- * rows with an unread dot. Changes:
- *   1. Radix → the project's Base UI popover / tabs, colours from the theme tokens.
- *   2. Data is GET /api/notifications. Rows are links (open in new tab works) and carry the
+ * The notification inbox: All / Unread tabs with the count, mark-all on the right, icon + title +
+ * time rows with an unread dot.
+ *   1. Data is GET /api/notifications. Rows are links (open in new tab works) and carry the
  *      message line, because "SLA 即将违约：TKT-…" alone does not say which node.
- *   3. The "View all" footer became "load more": there is no separate notifications page.
+ *   2. The footer is "load more", not "View all": there is no separate notifications page.
  */
 import { useState, type MouseEvent } from "react"
 import { useRouter } from "@tanstack/react-router"

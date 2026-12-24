@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-inventory-2` (components/inventory-metrics-row.tsx).
- * Preview: https://reui.io/preview/base/solution-inventory-2
+ * 资产页的四张 KPI 卡。
  *
- * 改了什么：
- *   1. 卡片内部换成仓库通行的 KPI 卡写法（features/dashboard/components/
+ *   1. 卡片内部是仓库通行的 KPI 卡写法（features/dashboard/components/
  *      ticket-metric-cards.tsx：FrameHeader 标题 + 图标，FramePanel 大数字 +
- *      徽章，Separator，两行说明），block 自带的 sparkline 与 delta 徽章去掉，
- *      同 AI 页的改法。
+ *      徽章，Separator，两行说明），同 AI 页。
  *   2. 四张卡的数据来自 GET /api/assets 带回的 summary（后端数整本台账，列表
  *      已是服务端分页，当前页算不出来）：资产总数 / 关键资产 / 有在办工单的
  *      资产 / 最后同步时间。
- *   3. 容器网格 `@lg:grid-cols-2 @4xl:grid-cols-4` 保留 block 的。
  */
 import { ClockIcon, ServerIcon, ShieldAlertIcon, TicketIcon } from "lucide-react"
 

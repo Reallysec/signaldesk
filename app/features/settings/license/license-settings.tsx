@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-3`, by way of
- * features/settings/components/general-settings.tsx: same `Frame dense` +
- * SettingField 行 + FrameFooter 的壳，只换数据源与文案。
+ * 壳同 features/settings/components/general-settings.tsx：`Frame dense` +
+ * SettingField 行 + FrameFooter，只换数据源与文案。
  *
  * 旧页 src/features/settings/license/index.tsx 的两张 Card（状态 / 激活）
  * 对应这里两张 Frame。只读值放在 SettingField 右侧：文本、Badge 或
@@ -463,7 +462,7 @@ function CopyableValue({
   return (
     <div className="flex items-center gap-1 sm:justify-end">
       <ValueText>{value}</ValueText>
-      {/* template standard: 32px controls, so `icon` not the block's `icon-sm` */}
+      {/* app standard: 32px controls, so `icon`, not `icon-sm` */}
       <Button
         variant="ghost"
         size="icon"

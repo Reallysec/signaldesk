@@ -3,25 +3,20 @@
 /**
  * The panel behind a ticket card.
  *
- * `kanban-board-6` ships no detail view at all: its cards carry
- * `role="button"` and `tabindex="0"` from the Kanban primitive, so they
- * announce themselves as buttons to a screen reader and to the keyboard — and
- * then do nothing when you press them. Fifteen cards, none of them openable.
- * A board you cannot open a ticket from is not a help desk.
+ * The cards carry `role="button"` and `tabindex="0"` from the Kanban
+ * primitive, so they announce themselves as buttons to a screen reader and to
+ * the keyboard; pressing one has to open something. A board you cannot open a
+ * ticket from is not a help desk.
  *
- * Rather than invent a panel, this is the Escalation Queue's detail sheet with
- * a ticket's facts in it, which is what the owner asked for the last three
- * times a detail panel came up. Every part keeps its provenance:
- *
- *   `SheetContent` shell   -> the template's one sheet shell, `!` marks and all
- *   `Section`              -> @reui/sheet-11's Section, byte for byte
- *   `FactRow` + the `dl`   -> @reui/sheet-11's FactRow and its two-column grid
- *   Action bar             -> @reui/event-calendar-2's `bg-muted border-t` bar,
- *                             destructive left with `me-auto`, primary right
+ * It is the house detail sheet with a ticket's facts in it, which is what the
+ * owner asked for every time a detail panel came up: the one sheet shell, `!`
+ * marks and all, `Section`, `FactRow` in a two-column `dl`, and a
+ * `bg-muted border-t` action bar, destructive left with `me-auto`, primary
+ * right.
  *
  * 事实区下面是旧页 ticket-detail.tsx 的七个子面板（评论、关注人、附件、工时、
- * 关联工单、升级、AI 分析），装在模板的 Tabs（variant="line"）里，每个面板是
- * 一个 @reui/sheet-11 的 Section。列表行只有摘要字段，打开抽屉时再拉一次
+ * 关联工单、升级、AI 分析），装在 Tabs（variant="line"）里，每个面板是
+ * 一个 Section。列表行只有摘要字段，打开抽屉时再拉一次
  * GET /api/tickets/:id 取处置全过程；拉到之前面板显示骨架，事实区先用列表行的
  * 数据画出来，所以抽屉一打开就有内容。
  */
@@ -216,7 +211,7 @@ export function TicketDetailSheet({
         initialFocus={false}
         className="inset-y-4! right-4! left-auto z-50 flex h-[calc(100svh-2rem)]! w-[min(30rem,calc(100vw-2rem))]! max-w-[30rem]! flex-col gap-0 overflow-hidden rounded-xl border-0! bg-popover p-0 outline-none"
       >
-        {/* Header - @reui/sheet-11's `min-h-11 px-5` bar. */}
+        {/* Header: the `min-h-11 px-5` bar every detail sheet opens with. */}
         <SheetHeader className="shrink-0 gap-0 border-b p-0">
           <div className="flex min-h-10 items-center justify-between gap-2 px-5">
             <span className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
@@ -360,7 +355,7 @@ export function TicketDetailSheet({
 
                 <Separator className="opacity-60" />
 
-                {/* 七个子面板。Tabs 是模板的 line 变体；七个标签在 30rem 的抽屉里
+                {/* 七个子面板。Tabs 用 line 变体；七个标签在 30rem 的抽屉里
                     刚好挤一行，窄一点就换行，换行比横向滚动条好看 */}
                 <Tabs value={panel} onValueChange={(next) => setPanel(next as PanelKey)}>
                   <div className="px-5 pt-3">
@@ -427,9 +422,8 @@ export function TicketDetailSheet({
               </ScrollArea>
             </div>
 
-            {/* @reui/event-calendar-2's action bar: destructive left with
-                `me-auto`, primary right. The same bar the Escalation Queue,
-                Contacts and Team panels end with. */}
+            {/* Action bar: destructive left with `me-auto`, primary right. The
+                   same bar the Team panel ends with. */}
             <div className="flex shrink-0 items-center gap-2 border-t bg-muted px-5 py-3">
               {canDelete ? (
                 <DeleteConfirm ticket={ticket} onDelete={() => onDelete(ticket)}>

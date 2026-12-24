@@ -1,38 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-5`.
- * Source: https://reui.io/r/base-nova/profile-5.json (components/profile.tsx)
- * Preview: https://reui.io/preview/base/profile-5
+ * Same shadcn `Card` surface as the Profile tab, so the whole /account section
+ * reads as one thing. "Back to Profile" is a real `Link` to the sibling tab.
  *
- * Structure verbatim: the heading row with its "Synced" Badge and trailing
- * outline Button, and the two `SettingsSection`s — Daily Briefing (summary card
- * over digest card in a `flex flex-col gap-3`) and Collaboration Alerts. No
- * class string touched. Same shadcn `Card` surface as the Profile and Billing
- * tabs, so the whole /account section reads as one thing.
- *
- * Mechanical
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *
- * Behaviour — the block ships "Back to Profile" with no handler.
- *   3. It is a real `Link` to the sibling tab, matching the Billing tab's.
- *
- * The block has no save control, so every toggle saves as it changes: one
+ * There is no save control, so every toggle saves as it changes: one
  * PATCH /api/auth/me carrying the two column switches (emailNotifications /
  * pushNotifications) plus the whole preferences.notifications object (digest
  * and the per-row matrix), debounced so a burst of clicks is one request.
  * 旧页 src/features/settings/notifications 只有邮件 / 推送两个 Switch，对应表头
  * 的两个列开关。
  *
- * Width: the block caps its own panel because it ships as a standalone demo
- * page. Design decision: full width here, like the other six pages
- * in this app.
-
- * Design decision: page and section titles one step down from what
- * the block ships (text-xl -> text-lg for the page title, text-base ->
- * text-sm for a section). Each block sizes for a standalone demo page;
- * inside this app they sit under a tab bar in a fixed content column.
+ * Width: design decision, full width here, like the other pages in this app.
+ *
+ * Design decision: page and section titles are small (text-lg for the page
+ * title, text-sm for a section) because inside this app they sit under a tab
+ * bar in a fixed content column.
  */
 
 import { useEffect, useRef, useState } from "react"

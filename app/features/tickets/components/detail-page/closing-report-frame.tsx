@@ -3,7 +3,7 @@
 /**
  * AI 结案报告：旧页 closing-report.tsx 的移植。仅在已解决 / 已关闭时出现。
  * 点一下让 AI 基于工单全过程生成结构化报告草稿，分析师改完一键存为评论归档。
- * 外壳换成 solution-agents-3 的 `Frame stacked spacing="sm"`。
+ * 外壳是 `Frame stacked spacing="sm"`。
  */
 
 import { useState } from "react"

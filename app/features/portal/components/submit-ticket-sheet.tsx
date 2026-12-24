@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `sheet-1` (project-create-sheet.tsx + data.tsx).
- * Preview: https://reui.io/preview/base/sheet-1
+ * 报单人提交工单的抽屉。
  *
- * Structure, field order, class strings and the inline metadata combobox are
- * the block's. What changed:
- *
- *   - 名称 Input 是工单标题，描述 Textarea 是详细描述，占位符换成门户文案。
- *   - 行内选择器只留「紧急程度」：状态 / 负责人 / 里程碑 / 日期 / 标签 / 成员
- *     全部去掉，那些对报单人没有合法用途，后端也会覆盖。档位 P2..P4 与旧页
+ *   - 名称 Input 是工单标题，描述 Textarea 是详细描述，占位符是门户文案。
+ *   - 选择器只有「紧急程度」：状态 / 负责人 / 里程碑 / 日期 / 标签 / 成员
+ *     对报单人没有合法用途，后端也会覆盖。档位 P2..P4 与旧页
  *     一致，P1 由服务台分诊时定，下面一行说明为什么没有。
- *   - 优先级的三根柱状 glyph 原样搬来（低 / 中 / 高），紧急那档不用。
+ *   - 优先级用三根柱状 glyph（低 / 中 / 高）。
  *   - 抽屉外壳与头部（标题 + 关闭按钮、sr-only 描述）照 add-ticket-sheet，
  *     这样它和工单页的新建抽屉是同一家族；标题显示所选服务项名称。
  *   - 校验用 useFormErrors，提交走 useCreateTicket，模板的分类 / 标签随 body 带入。
  *   - 触发按钮不在这里：目录行的「+」与页头的「提交工单」控制 open。
- *   - 控件尺寸：block 的 size="sm" 是 28px，本模板 32px，一律 default。
+ *   - 控件尺寸一律 default（全站 32px）。
  */
 
 import { useWorkspacePrefs } from "@/features/account/workspace-prefs"
@@ -353,8 +349,8 @@ export function SubmitTicketSheet({
               onSubmit={handleSubmit}
             >
               {/* Form fields */}
-              {/* 模板 sheet-1 是无边框的「文档式」标题 / 正文，只剩占位文字，用户以为
-                  输入框没了（2026-09-13）。改成与 add-ticket-sheet 一样的带标签带边框字段。 */}
+              {/* 与 add-ticket-sheet 一样用带标签带边框的字段：无边框的「文档式」标题 / 正文
+                  只剩占位文字，用户以为输入框没了（2026-09-13）。 */}
               <FieldGroup className="gap-4">
                 <Field className="gap-1.5">
                   {/* Ticket title */}

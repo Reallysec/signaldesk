@@ -5,7 +5,7 @@
  * 时退回工单自己的 rawPayload）展平成 key = value 的日志行，按关键词粗分
  * info / warn / error 三档着色，右上角一个过滤框。没有真实原始载荷（手工建单）
  * 就是空态，绝不用工单字段拼造假「日志」。
- * 外壳换成 solution-agents-3 的 `Frame stacked spacing="sm"`，行本身沿用旧页的
+ * 外壳是 `Frame stacked spacing="sm"`，行本身沿用旧页的
  * 等宽字体日志排版。
  */
 

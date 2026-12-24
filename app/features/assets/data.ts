@@ -44,7 +44,7 @@ export const STATUS_BADGE_VARIANT: Record<AssetStatus, BadgeProps["variant"]> = 
   DECOMMISSIONED: "secondary",
 }
 
-/** 健康条三段的颜色，跟 block 的 in stock / low stock / out of stock 一一对应 */
+/** 健康条各段的颜色，跟 ASSET_STATUSES 一一对应 */
 export const STATUS_BAR_CLASS: Record<AssetStatus, string> = {
   ACTIVE: "bg-emerald-500",
   MAINTENANCE: "bg-amber-400",

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_app/settings/")({
   component: GeneralSettingsPage,
 })
 
-// 模板自带的通用设置页，原样保留
+// 通用设置页
 function GeneralSettingsPage() {
   return (
     <section aria-label="General settings">

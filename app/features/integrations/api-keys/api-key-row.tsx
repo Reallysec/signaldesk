@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `form-8`.
- * Source: https://reui.io/r/base-nova/form-8.json (components/api-key-row.tsx)
- * Preview: https://reui.io/preview/base/form-8
+ * One GET /api/api-keys row.
  *
- * Structure, class strings and control mix are the block's. What changed:
- *
- *   - `"use client"` stripped; `IconPlaceholder` replaced by the lucide icons
- *     it named; data is a GET /api/api-keys row.
- *   - Left column: name + status badge as the block; the owner / environment /
- *     stack subline became description + scope badges (the backend has none of
- *     the three).
+ *   - Left column: name + status badge, then description + scope badges.
  *   - Right column: the read-only InputGroup shows `keyPrefix` + mask. The
- *     backend never returns the plaintext (sha256 in DB), so the block's
- *     Reveal and Copy actions are gone, and Rotate has no endpoint; the slot
- *     holds Edit / Revoke / Delete instead. Revoke hides on REVOKED rows.
+ *     backend never returns the plaintext (sha256 in DB), so there is no
+ *     Reveal or Copy, and no Rotate because it has no endpoint; the slot
+ *     holds Edit / Revoke / Delete. Revoke hides on REVOKED rows.
  *   - Meta line under the input: expires / last used / request count / IP
  *     allow-list, from the old page. Dates via formatDateTime.
- *   - InputGroupButton keeps the block's `icon-xs`: it sits inside a 32px
- *     input, the template's 32px control would not fit.
+ *   - InputGroupButton is `icon-xs`: it sits inside a 32px input, the standard
+ *     32px control would not fit.
  */
 
 import type { ReactNode } from "react"

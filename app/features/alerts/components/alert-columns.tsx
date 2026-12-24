@@ -230,7 +230,7 @@ export function createAlertColumns({
       enableHiding: false,
       size: 40,
       meta: {
-        // 模板标准：首列贴齐面板内边距，跟卡片标题、工具栏、分页在同一条竖线上
+        // 界面标准：首列贴齐面板内边距，跟卡片标题、工具栏、分页在同一条竖线上
         headerClassName: "ps-(--frame-panel-header-px)",
         cellClassName: "ps-(--frame-panel-px)",
         skeleton: <Skeleton className="size-4 rounded-full" />,

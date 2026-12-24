@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * 活动：评论 / 历史 / 工时三个页签装在一张卡里，Jira 详情页底部 Activity 那一块
- * 的排法。为什么合并：这三样都是「随时间追加的记录」，分三张卡摞着，读一张单
- * 要滚三屏；合成页签后卡片只有一张，评论（最常看的）默认打开。
+ * 活动：评论 / 历史 / 工时三个页签装在一张卡里。为什么合并：这三样都是
+ * 「随时间追加的记录」，分三张卡摞着，读一张单要滚三屏；合成页签后卡片只有一张，评论（最常看的）默认打开。
  *
- * 外壳仍是 solution-agents-3 的 `Frame stacked spacing="sm"`，页签是模板 Tabs 的
- * line 变体，跟抽屉里那排一样。
+ * 外壳是 `Frame stacked spacing="sm"`，页签是 Tabs 的 line 变体，跟抽屉里那排一样。
  */
 
 import { useState } from "react"

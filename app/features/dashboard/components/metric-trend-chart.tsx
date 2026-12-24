@@ -1,27 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-// Source: https://reui.io/r/base-nova/solution-analytics-8.json - file `components/metric-trend-chart.tsx`
-// Edits:
-//   1. Adapted from the block's registry JSON by hand, not through the CLI, so
-//      the block's timeline, dropdown, select and progress dependencies stay
-//      out for a component that uses none of them.
-//   2. IconPlaceholder replaced by the plain lucide icon its own prop names.
-//   3. `"use client"` stripped. components.json sets `rsc: false`, so the
-//      directive is meaningless in this template.
-//   4. `dense` added on the developer's direction, so this card's frame padding
-//      matches its neighbours in the same row. Without it the frame keeps a 3px
-//      tray inset the dense cards do not have, and the headers sit 3px apart.
-//   5. The two strings the block hardcodes outside its data file, the frame
-//      title and the tooltip legend, retitled to First Contact Resolution so
-//      they agree with the reseeded series. Domain text only.
-//   6. YAxis `width` is 39, twice measured. The block ships 36, at which the
-//      three character tick labels (80%, 70%) clip on their left edge inside
-//      this card, which is narrower than the full width page the block ships
-//      on; it was raised to 48, and at 48 the labels sat 9px right of the
-//      card's title, subtitle and footer, which all share one left edge. 39
-//      clears the clip and puts the labels on that same edge. Layout, not
-//      restyle. See the note at the prop.
-//   Nothing else is changed: same chart, same classNames, same footer. The figures are still the block's own and await direction.
+//
+//   1. `dense` so this card's frame padding matches its neighbours in the same
+//      row. Without it the frame keeps a 3px tray inset the dense cards do not
+//      have, and the headers sit 3px apart.
+//   2. YAxis `width` is 39, twice measured. At 36 the three character tick
+//      labels (80%, 70%) clip on their left edge inside this card; it was
+//      raised to 48, and at 48 the labels sat 9px right of the card's title,
+//      subtitle and footer, which all share one left edge. 39 clears the clip
+//      and puts the labels on that same edge. See the note at the prop.
 import { BellIcon } from "lucide-react"
 
 import { Badge } from "@/components/reui/badge"
@@ -105,10 +92,10 @@ function TrendTooltip({
 }
 
 // Signature surface: the metric trend built from the ui/chart composition
-// (ChartContainer + ComposedChart) using application/chart/chart-20 grammar
-// (area gradient, metric line with dots, a dashed target ReferenceLine), wrapped
-// in a Frame to keep the page's container family. The attached alert rule sits
-// in the FrameFooter as the metric's guard rail.
+// (ChartContainer + ComposedChart: area gradient, metric line with dots, a
+// dashed target ReferenceLine), wrapped in a Frame to keep the page's container
+// family. The attached alert rule sits in the FrameFooter as the metric's guard
+// rail.
 export function MetricTrendChart({
   days,
   initialStats,
@@ -159,21 +146,20 @@ export function MetricTrendChart({
   return (
     <Frame dense className="h-full">
       {/* Matched to the Escalation Queue card, the reference on this page:
-          measured, its description is 12px against the 14px these shipped and
-          its title/description gap is 2px against 4px. `items-center` so the
-          legend sits against the middle of the two-line block rather than its
-          top. */}
-      {/* template standard: a card header wraps rather than crushes — `flex-wrap`
-          is what @reui/solution-agents-8 ships on its own header, and what the
-          Reports scorecard already carries. Without it the title column is the
-          only flexible child, so it floors at min-content: measured at 330px this
-          header put its description on 3 lines beside the legend. The block ships
-                `pb-2` because the header is not the bottom of its own band: under
-                it sit a 1px border and the panel's own 6px before the first control,
-                which the top has no counterpart for. Measured on Contacts at both 330
-                and 1280px, the primitive's symmetric 6px/6px renders as 8.5px above the
-                title ink against 13px below; 2px brings that to 8.5 / 9. Not a wrap
-                issue — it is the same at every width, wrapped or not. */}
+          measured, its description is 12px, not 14px, and its title/description
+          gap is 2px, not 4px. `items-center` so the legend sits against the
+          middle of the two-line block rather than its top. */}
+      {/* app standard: a card header wraps rather than crushes — `flex-wrap`,
+             which the Reports scorecard already carries. Without it the title
+             column is the only flexible child, so it floors at min-content:
+             measured at 330px this header put its description on 3 lines beside
+             the legend. `pb-2` because the header is not the bottom of its own
+             band: under it sit a 1px border and the panel's own 6px before the
+             first control, which the top has no counterpart for. Measured on
+             Contacts at both 330 and 1280px, the primitive's symmetric 6px/6px
+             renders as 8.5px above the title ink against 13px below; 2px brings
+             that to 8.5 / 9. Not a wrap issue — it is the same at every width,
+             wrapped or not. */}
       <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-[calc(var(--frame-panel-header-py)+2px)]">
         <div className="flex flex-col gap-0.5">
           <FrameTitle className="flex items-center gap-2 text-balance">
@@ -243,7 +229,7 @@ export function MetricTrendChart({
                 tickMargin={12}
                 minTickGap={12}
               />
-              {/* 计数轴，不再是模板那条写死 [40,80] 的百分比轴：每天的
+              {/* 计数轴，不是写死 [40,80] 的百分比轴：每天的
                   工单量没有上限也没有下限，钉死区间会把一根平线画成锯齿，
                   或者把高峰截掉 */}
               <YAxis
@@ -322,8 +308,7 @@ export function MetricTrendChart({
         <span className="text-sm font-medium text-foreground">
           {t("dashboard.slaGuard")}
         </span>
-        {/* 模板这里是一条演示告警规则的 Armed / Firing / Muted。换成真实的
-            SLA 违约数：有违约就是红的，没有就是绿的，这是这张图真正的护栏 */}
+        {/* 真实的 SLA 违约数：有违约就是红的，没有就是绿的，这是这张图真正的护栏 */}
         <Badge
           variant={
             alertRuleStatusVariant[

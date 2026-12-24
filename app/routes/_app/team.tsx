@@ -64,9 +64,9 @@ export const Route = createFileRoute("/_app/team")({
 /**
  * Team.
  *
- * The wrapper carries `@container` because the ported block's `@` variants
- * resolve against it; without a container a container query never matches and
- * every grid inside stays at one column.
+ * The wrapper carries `@container` because the `@` variants inside resolve
+ * against it; without a container a container query never matches and every
+ * grid inside stays at one column.
  *
  * 三个视图共用一个页头，切换器放在每张卡片头的右侧，跟工单页看板 / 表格同一个
  * 位置；不接全局作用域：成员是工作区级的事实，跟知识库、设置一样。

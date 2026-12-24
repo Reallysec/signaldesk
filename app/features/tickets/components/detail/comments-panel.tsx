@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
  * 评论面板：旧页 comment-form.tsx（@提及、内部备注开关）加评论列表的移植。
- * 旧页列表用的是日志查看器，这里换成抽屉里那套 Avatar + 时间行，跟模板其它
+ * 旧页列表用的是日志查看器，这里换成抽屉里那套 Avatar + 时间行，跟其它
  * 面板一个样子。
  */
 

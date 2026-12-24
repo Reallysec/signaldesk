@@ -1,27 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `solution-users-1`.
- * Source: https://reui.io/r/base-nova/solution-users-1.json (components/data.tsx)
- * Preview: https://reui.io/preview/base/solution-users-1
+ * 团队页的词汇表：角色顺序、状态顺序、分组徽章配色。行来自 GET /api/users。
  *
- * 模板这里放的是十五个演示成员（MEMBERS 常量）加它自己那套词汇（Owner / Admin、
- * Tier 1 … Quality）。数据换成 GET /api/users 的真实行之后，这个文件只剩词汇表：
- * 角色顺序、状态顺序、分组徽章配色。
- *
- * 模板字段与后端字段的对应，改列的人先看这张表：
+ * 界面字段与后端字段的对应，改列的人先看这张表：
  *
  *   name / email / avatar  -> 同名
  *   title（职位）          -> username。后端没有职位字段，用户名是唯一能区分同名
  *                             同角色两个人的列
  *   role                   -> role，六个 SOC 角色，按权限从高到低排
- *   scope（Access）        -> 删。后端没有独立于角色的权限范围，角色列已经按权限排序
+ *   scope（Access）        -> 没有。后端没有独立于角色的权限范围，角色列已经按权限排序
  *   teams                  -> assignmentGroups，成员关系的唯一真源是这个字段
  *   status                 -> status，四个值
  *   openTickets / overdue  -> currentWip / maxWip，在手量按工单表实算
  *   auth / twoFactor       -> 本地密码 + totpEnabled，没有 SSO
  *   lastActive             -> lastLoginAt
- *   seat / provisioning    -> 删。没有席位数，页头改成成员总数与活跃数
+ *   seat / provisioning    -> 没有。没有席位数，页头是成员总数与活跃数
  */
 
 import type { UserRole, UserStatus } from "../api"
@@ -61,7 +55,7 @@ export const STATUS_LABEL_KEY: Record<UserStatus, string> = {
 }
 
 /**
- * 分组徽章的色板，模板那八个 team 各占一色。分组名是运营自己建的，没有闭合
+ * 分组徽章的色板。分组名是运营自己建的，没有闭合
  * 词汇表，所以按名字哈希到色板上：同一个组在网格、筛选菜单、详情面板里永远
  * 同一个颜色，颜色本身不带含义。
  */

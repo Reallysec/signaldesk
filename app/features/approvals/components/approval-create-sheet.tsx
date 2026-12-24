@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from app/features/exceptions/components/add-exception-sheet.tsx
- * (ReUI sheet-8 shell + dialog-13 form body; class strings verbatim).
- *
- * 数据换成发起审批（POST /api/approvals）：
+ * 发起审批（POST /api/approvals）：
  *   审批类型 Select + 标题        -> 第一行 `grid gap-3 sm:grid-cols-2`
  *   {type} ID Input               -> 占位随类型变（RESOURCE_TYPE 映射）
  *   申请说明 Textarea

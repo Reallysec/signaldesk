@@ -3,20 +3,17 @@
 /**
  * 账户安全：改密码 + TOTP 双因素认证。
  *
- * 改密码卡用 ReUI block `settings-3` 的壳（Frame + SettingField 行 + FrameFooter，
- * 见 ../../settings/components/general-settings.tsx）。2FA 卡搬自 ReUI block
- * `settings-10` 的 Session Policy 行：Frame + `FramePanel className="p-0!"` +
- * `Item` 行，左标题与说明，右侧 ItemActions 放徽章与 Switch。
- * Source: https://reui.io/r/base-nova/settings-10.json (components/security-settings.tsx)
- * Preview: https://reui.io/preview/base/settings-10
+ * 改密码卡是 Frame + SettingField 行 + FrameFooter，跟
+ * ../../settings/components/general-settings.tsx 同一个壳。2FA 卡是 Frame +
+ * `FramePanel className="p-0!"` + `Item` 行，左标题与说明，右侧 ItemActions 放
+ * 徽章与 Switch。
  *
- * 改的地方：
- *   - `"use client"` 去掉；页头 text-xl 改 text-lg，跟 /account 其他页一致。
+ *   - 页头 text-lg，跟 /account 其他页一致。
  *   - Switch 由 /api/auth/me 的 totpEnabled 驱动，打开走设置向导，关闭走确认框。
  *   - 改密码 / 启用 2FA / 禁用 2FA 后端都会把 tokenVersion 自增并给当前会话重签
  *     cookie（server/routes/account.ts 的 reissueSession），所以成功后只需 toast
  *     并让 _app 的 loader 重跑，2FA 开关跟着 /me 的 totpEnabled 变。
- *   - 验证码输入用 shadcn input-otp，排布照 ReUI 示例 c-input-otp-6（3 + 分隔 + 3）。
+ *   - 验证码输入用 shadcn input-otp，排布是 3 + 分隔 + 3。
  *
  * 旧页能力来源：src/features/settings/account/change-password.tsx 与 totp-setup.tsx。
  * 旧页二维码是把 otpauth 链接发给 api.qrserver.com 生成的，等于把 TOTP 密钥交给
@@ -568,7 +565,7 @@ export function TwoFactorSetupDialog({
   )
 }
 
-/** 6 位验证码，排布照 ReUI 示例 c-input-otp-6：3 + 分隔 + 3 */
+/** 6 位验证码，排布是 3 + 分隔 + 3 */
 function OtpCodeInput({
   id,
   value,

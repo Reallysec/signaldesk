@@ -5,13 +5,11 @@
 /* Inter, self-hosted from @fontsource-variable/inter.
  *
  * Declared by hand rather than with `@import "@fontsource-variable/inter"`
- * for two reasons. First, the fontsource package registers the family as
- * "Inter Variable"; reui.io and the Next templates (via next/font) both serve
- * it as "Inter", and a component copied between templates has to render
- * identically, so the family name is aliased back here. Second, the bare
- * import pulls every subset; these two blocks let the browser fetch only the
- * range a page actually uses. Latin is preloaded from __root.tsx, latin-ext
- * stays lazy.
+ * for two reasons. First, the fontsource package registers the family as "Inter
+ * Variable"; the rest of the app asks for "Inter", so the family name is
+ * aliased back here. Second, the bare import pulls every subset; these two
+ * blocks let the browser fetch only the range a page actually uses. Latin is
+ * preloaded from __root.tsx, latin-ext stays lazy.
  */
 @font-face {
   font-family: "Inter";
@@ -403,8 +401,8 @@
    * correction arrives after hydration. Captured frame by frame on the
    * Escalation Queue: first paint at 136ms with the table 498px short of its
    * 1626px panel, corrected at 361ms — a visible shrink-then-snap on every
-   * refresh, 900ms of it on the dev server. `@reui/data-grid-base-1` has it
-   * too; it is the mechanism, not this template.
+   * refresh, 900ms of it on the dev server. It is the grid's mechanism, not
+   * this app.
    *
    * The grid already renders the right element to solve it without JS: an
    * `aria-hidden` trailing column (`data-grid-table.tsx:513`). Giving it
@@ -460,10 +458,9 @@
 
 @layer base {
   body {
-    /* Grayscale font smoothing, matching the ReUI reference and the shadcn
-     * default. Without it macOS and WebKit use subpixel smoothing, which
-     * renders text heavier: side navigation in particular reads bold by
-     * comparison with reui.io.
+    /* Grayscale font smoothing, matching the shadcn default. Without it macOS
+     * and WebKit use subpixel smoothing, which renders text heavier: side
+     * navigation in particular reads bold.
      */
     @apply bg-background text-foreground antialiased;
   }

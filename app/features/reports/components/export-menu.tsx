@@ -9,9 +9,8 @@
  * so an export is what a manager actually wants from a monthly view.
  *
  * 两个菜单项都是后端生成的 CSV：GET /api/dashboard/reports/monthly|weekly?format=csv，
- * 口径与页面上的指标卡、定时报告同一份 services/report-metrics.ts。模板原来在前端把
- * 演示种子序列化成 CSV，那两项（Agent scorecard / Monthly performance）后端没有
- * 对应导出，去掉；记分卡网格本身还在页面上，要导出人员维度的数据走团队页。
+ * 口径与页面上的指标卡、定时报告同一份 services/report-metrics.ts。记分卡没有
+ * 对应的后端导出，所以不在菜单里；要导出人员维度的数据走团队页。
  */
 
 import { useCallback, useState } from "react"

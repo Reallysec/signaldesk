@@ -7,9 +7,9 @@
  * 新建、编辑、删除、启用开关、变量点击插入、示例数据预览（iframe sandbox 隔离）、
  * 空态两行文案、回落说明。
  *
- * 外壳是 ReUI block settings-14 的网格（features/settings/components/settings-grid.tsx），
- * 列的单元格写法取自 block 的 columns.tsx：勾选列、名称 + 副行 + 图标列、行 Switch
- * 列、编辑图标列。旧页的卡片列表与「更多」下拉不是模板模块，不保留；删除改成
+ * 外壳是共用网格（features/settings/components/settings-grid.tsx），
+ * 列依次是勾选列、名称 + 副行 + 图标列、行 Switch
+ * 列、编辑图标列。旧页的卡片列表与「更多」下拉不保留；删除改成
  * DeleteConfirm 二次确认。
  *
  * 内置模板（isSystem）后端只放行 isActive 开关，内容 PATCH 与 DELETE 一律 400，

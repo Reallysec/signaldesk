@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `settings-8` (endpoint-actions-menu.tsx).
- * Preview: https://reui.io/preview/base/settings-8
- *
- * The block hard-codes four entries (manage / deliveries / rotate / remove).
- * Webhook and SMTP rows need different sets, so the entries come in as a
- * list; the destructive ones render after the block's separator. Named
- * control-size standards: `icon-sm` -> `icon` (AGENT_BRIEF rule 3).
+ * Webhook and SMTP rows need different sets of entries, so they come in as a
+ * list; the destructive ones render after the separator.
  */
 
 import { EllipsisVerticalIcon } from "lucide-react"
@@ -40,7 +35,7 @@ export function EndpointActionsMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          // template standard: block ships icon-sm (28px), this template's icon is 32px
+          // app standard: icon buttons are 32px (size="icon")
           <Button
             type="button"
             variant="ghost"

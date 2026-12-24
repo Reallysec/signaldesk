@@ -73,7 +73,7 @@ export function EditionBadge({ feature, className }: { feature: LicensedFeature;
   const licensed = useFeatureLicensed(feature)
   const label = t(licensed ? "edition.enterprise" : "edition.upgradeToEnterprise")
   return (
-    // 模板标准：Badge 一律 size="default"，见 settings/components/setting-field.tsx
+    // 界面标准：Badge 一律 size="default"，见 settings/components/setting-field.tsx
     <Badge variant="primary-light" size="default" className={className}>
       {label}
     </Badge>

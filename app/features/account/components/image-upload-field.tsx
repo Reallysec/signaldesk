@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 /**
- * Ported from ReUI block `profile-3`.
- * Source: https://reui.io/r/base-nova/profile-3.json (components/image-upload-field.tsx)
- * Preview: https://reui.io/preview/base/profile-3
- *
- * Verbatim. Mechanical changes only:
- *   1. `"use client"` stripped — `components.json` has `rsc: false`.
- *   2. `IconPlaceholder` resolved to its `lucide` prop.
- *   3. 上限跟后端 POST /api/auth/me/avatar 对齐：2MB；`onFileChange` /
- *      `onRemove` 把选中的文件与「移除当前头像」交给父级在保存时提交。
+ * 上限跟后端 POST /api/auth/me/avatar 对齐：2MB；`onFileChange` /
+ * `onRemove` 把选中的文件与「移除当前头像」交给父级在保存时提交。
  */
 
 import { useState } from "react"

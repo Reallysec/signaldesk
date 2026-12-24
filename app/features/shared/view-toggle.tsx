@@ -6,7 +6,7 @@
  * why 用 Link 而不是本地 state：选哪个视图跟作用域一样是「这一页现在长什么样」的
  * 一部分，进 URL 才发得出去、刷新才留得住。同时也让路由 loader 能按视图预取。
  *
- * 样式跟着模板的 ToggleGroup 走，不另造一套按钮。
+ * 样式跟着 ToggleGroup 走，不另造一套按钮。
  */
 
 import { Link } from "@tanstack/react-router"

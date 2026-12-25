@@ -7,6 +7,8 @@
  * POST /api/admin/release/download 下载并验证暂存最新 release(不安装)
  * GET  /api/admin/release/install  一键安装状态(updater 侧车是否可用 + 进度)
  * POST /api/admin/release/install  安装当前已暂存的版本(转发给 updater;不可用时页面退回手动 rst-update.sh)
+ * GET  /api/admin/release/history  最近三次更新(含每一版说明);没有记录时给最近三版说明
+ * GET  /api/admin/release/notice   更新后的提示;POST /notice/ack 点「知道了」,对所有管理员生效
  *
  * 仅 OPS_ADMIN 可操作。下载会验签 manifest + 逐构件 sha256,fail-closed。
  */
@@ -19,6 +21,13 @@ import { writeAuditLog } from '../services/audit'
 import { auditRequestContext } from '../services/audit-view'
 import { getUpdaterState, requestUpdaterInstall, type UpdaterState } from '../services/updater'
 import { APP_VERSION } from '../lib/version'
+import { notesBetween } from '../lib/release-notes'
+import {
+  acknowledgeUpdateNotice,
+  getUpdateHistory,
+  getUpdateNotice,
+  safeReconcile,
+} from '../services/update-history'
 import {
   checkForUpdateNow,
   getLicenseState,
@@ -26,7 +35,7 @@ import {
   getReleaseStore,
   isUpdateCheckEnabled,
 } from '../services/license'
-import { ReleaseError, verLte } from '../lib/rstlic/release-store'
+import { ReleaseError, verLte, type ReleaseOffer } from '../lib/rstlic/release-store'
 import type { AppEnv } from '../types'
 
 export const releaseRoutes = new Hono<AppEnv>()
@@ -42,11 +51,23 @@ releaseRoutes.get('/status', async (c) => {
   return c.json({
     license: getLicenseState(),
     // 公开仓最新 Release 的签名清单比运行版本新(在线证的心跳也可能带回)→ 有 offer。
-    available: offer ? { version: offer.version } : null,
+    available: await availableView(offer),
     staged,
     updateCheck: updateCheckState(),
   })
 })
+
+/** 可用版本 + 当前版本到它之间每一版的说明;取不到说明时 notes 为空,页面照实写,不挡更新 */
+async function availableView(offer: ReleaseOffer | null) {
+  if (!offer?.version) return null
+  let notes = offer.notes ?? []
+  if (!notes.length) {
+    // 心跳带回的提示不含说明:已经下载过的话,从暂存的签名清单取
+    const staged = await getReleaseStore()?.stagedNotes()
+    if (staged?.version === offer.version) notes = staged.notes
+  }
+  return { version: offer.version, notes: notesBetween(notes, APP_VERSION, offer.version) }
+}
 
 /** 无证且 SIGNALDESK_UPDATE_CHECK=0 时为 disabled:设置页据此提示并禁用「检查更新」。 */
 function updateCheckState(): 'enabled' | 'disabled' {
@@ -63,7 +84,7 @@ releaseRoutes.post('/check', async (c) => {
   const staged = store ? await store.status() : null
   return c.json({
     license: getLicenseState(),
-    available: offer ? { version: offer.version } : null,
+    available: await availableView(offer),
     staged,
     updateCheck: updateCheckState(),
   })
@@ -146,6 +167,9 @@ releaseRoutes.post('/install', async (c) => {
     return c.json({ accepted: false, install: state.install })
   }
 
+  // updater 只留最近一次的结果,新的安装会盖掉它:先把上一次的记下来
+  await safeReconcile(state)
+
   const user = c.get('user') as AuthUser
   const res = await requestUpdaterInstall(version, user.email)
   if (!res.ok) {
@@ -169,4 +193,16 @@ releaseRoutes.post('/install', async (c) => {
     })
   }
   return c.json({ accepted: res.accepted, install: res.install }, res.accepted ? 202 : 200)
+})
+
+/** GET /history —— 最近三次更新;顺带把 updater 的最新结果记下来。 */
+releaseRoutes.get('/history', async (c) => c.json(await getUpdateHistory()))
+
+/** GET /notice —— 更新后的提示,没有则 null。 */
+releaseRoutes.get('/notice', async (c) => c.json({ notice: await getUpdateNotice() }))
+
+/** POST /notice/ack —— 任意一位管理员点过「知道了」,所有管理员都不再提示。 */
+releaseRoutes.post('/notice/ack', async (c) => {
+  await acknowledgeUpdateNotice()
+  return c.json({ ok: true })
 })

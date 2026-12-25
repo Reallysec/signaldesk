@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 import { Hono } from 'hono'
 import { logger } from '../lib/logger'
+import { tr } from '../lib/locale'
 import { z } from 'zod'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { HTTPException } from 'hono/http-exception'
@@ -670,7 +671,7 @@ webhookRoutes.post('/:provider', async (c) => {
               timeline: {
                 create: {
                   action: 'ALERT_CORRELATED',
-                  description: `关联告警归并: ${alertData.title} (${corr.field}=${corr.key})`,
+                  description: tr(`关联告警归并: ${alertData.title} (${corr.field}=${corr.key})`, `Related alert merged: ${alertData.title} (${corr.field}=${corr.key})`),
                   metadata: { alertId: alert.id, correlationField: corr.field, correlationKey: corr.key, severity: alertData.severity } as any,
                 },
               },
@@ -731,7 +732,7 @@ webhookRoutes.post('/:provider', async (c) => {
             timeline: {
               create: {
                 action: 'ALERT_RECURRED',
-                description: `告警恢复后再次触发，并回本工单: ${alertData.title}`,
+                description: tr(`告警恢复后再次触发，并回本工单: ${alertData.title}`, `Alert fired again after recovering, merged back into this ticket: ${alertData.title}`),
                 isAutomatic: true,
                 metadata: { alertId: alert.id, severity: alertData.severity },
               },
@@ -742,7 +743,7 @@ webhookRoutes.post('/:provider', async (c) => {
         // 失败只记日志 —— 告警已并进去，状态没拉回来不该让这次上报失败
         if (prevTicket.status === 'PENDING') {
           await changeTicketStatus(tenantId, { userId: null, name: 'SignalDesk' }, prevTicket, 'IN_PROGRESS', {
-            reason: '告警恢复后再次触发',
+            reason: tr('告警恢复后再次触发', 'Alert fired again after recovering'),
           }).catch((err: Error) => logger.error({ err: err.message, ticketId: prevTicket.id }, '[Webhook] 复发拉回处理中失败'))
         }
         // 并回不发「新工单」通知，但负责人得知道问题又回来了
@@ -814,7 +815,11 @@ webhookRoutes.post('/:provider', async (c) => {
               create: [
                 {
                   action: 'CREATED',
-                  description: `告警自动创建工单 (来源: ${provider})`,
+                  description:
+                    tr(
+                      `告警自动创建工单 (来源: ${provider})`,
+                      `Ticket created automatically from an alert (source: ${provider})`
+                    ),
                   metadata: {
                     alertId: alert.id,
                     sourcePlatform: provider,
@@ -824,7 +829,10 @@ webhookRoutes.post('/:provider', async (c) => {
                 ...(prevTicket
                   ? [{
                       action: 'RELATION_ADDED',
-                      description: `同一告警再次触发，前序工单 ${prevTicket.ticketNumber}`,
+                      description: tr(
+                        `同一告警再次触发，前序工单 ${prevTicket.ticketNumber}`,
+                        `The same alert fired again; previous ticket ${prevTicket.ticketNumber}`
+                      ),
                       isAutomatic: true,
                       metadata: { recurrence: true, alertId: alert.id, previousTicketId: prevTicket.id } as any,
                     }]
@@ -852,7 +860,7 @@ webhookRoutes.post('/:provider', async (c) => {
             data: {
               ticketId: prevTicket.id,
               action: 'RELATION_ADDED',
-              description: `同一告警再次触发，已新建工单 ${t.ticketNumber}`,
+              description: tr(`同一告警再次触发，已新建工单 ${t.ticketNumber}`, `The same alert fired again; created ticket ${t.ticketNumber}`),
               isAutomatic: true,
               metadata: { recurrence: true, alertId: alert.id, nextTicketId: t.id } as any,
             },
@@ -874,7 +882,10 @@ webhookRoutes.post('/:provider', async (c) => {
               {
                 ticketId: t.id,
                 action: 'RELATION_ADDED',
-                description: `因同一实体 ${chainEntity} 的更高严重度告警自动关联 ${chainTargets.map((p) => p.ticketNumber).join('、')}`,
+                description: tr(
+                  `因同一实体 ${chainEntity} 的更高严重度告警自动关联 ${chainTargets.map((p) => p.ticketNumber).join('、')}`,
+                  `Linked automatically to ${chainTargets.map((p) => p.ticketNumber).join(', ')} after a more severe alert on the same entity ${chainEntity}`
+                ),
                 isAutomatic: true,
                 metadata: {
                   ...chainMeta,
@@ -885,7 +896,10 @@ webhookRoutes.post('/:provider', async (c) => {
               ...chainTargets.map((p) => ({
                 ticketId: p.id,
                 action: 'RELATION_ADDED',
-                description: `因同一实体 ${chainEntity} 的更高严重度告警自动关联 ${t.ticketNumber}`,
+                description: tr(
+                  `因同一实体 ${chainEntity} 的更高严重度告警自动关联 ${t.ticketNumber}`,
+                  `Linked automatically to ${t.ticketNumber} after a more severe alert on the same entity ${chainEntity}`
+                ),
                 isAutomatic: true,
                 metadata: { ...chainMeta, relatedTicketIds: [t.id], relatedTicketNumbers: [t.ticketNumber] },
               })),

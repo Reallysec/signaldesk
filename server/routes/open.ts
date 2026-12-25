@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { logger } from '../lib/logger'
@@ -141,7 +142,7 @@ openRoutes.post('/tickets', requireScope(API_KEY_SCOPES.TICKETS_WRITE), async (c
       timeline: {
         create: {
           action: 'CREATED',
-          description: '工单通过 API 创建',
+          description: tr('工单通过 API 创建', 'Created through the API'),
         },
       },
     },

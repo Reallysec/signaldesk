@@ -146,6 +146,18 @@ describe('分诊失败的重试语义', () => {
     expect(db.audits[0].data).toMatchObject({ success: false, operationType: 'auto_triage' })
   })
 
+  it.each([['空正文', ''], ['只有置信度', '{"confidence":0.9}'], ['空 JSON', '{}']])(
+    '模型没给出可用内容（%s）→ 记失败审计，不写空的分诊结果',
+    async (_name, content) => {
+      callAi.mockResolvedValueOnce({ content, tokensUsed: 4723, durationMs: 5 })
+      await triageTicket('tk1', 't1')
+      expect(db.updates).toHaveLength(0)
+      expect(db.timeline).toHaveLength(0)
+      expect(db.audits).toHaveLength(1)
+      expect(db.audits[0].data).toMatchObject({ success: false, operationType: 'auto_triage' })
+    }
+  )
+
   it('厂商 401 → 记失败审计后吞掉，job 正常完成', async () => {
     callAi.mockRejectedValueOnce(new AiApiError(401, 'AI API 返回 401'))
     await expect(triageTicket('tk1', 't1')).resolves.toBeUndefined()

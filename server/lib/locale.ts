@@ -75,6 +75,14 @@ export function serverLang(): Lang {
 }
 
 /**
+ * 按实例语言二选一。写进数据库给人看的文案（工单时间线等）用它：落库后所有人看到同一份，
+ * 不能跟着某个请求的界面语言走。
+ */
+export function tr(zh: string, en: string): string {
+  return serverLang() === 'zh' ? zh : en
+}
+
+/**
  * 实例默认时区。用于没有租户上下文的展示场景（邮件里的截止时间）。
  *
  * 此前邮件模板写死 `Asia/Shanghai` —— 海外客户收到的 SLA 截止时间差 8 小时，

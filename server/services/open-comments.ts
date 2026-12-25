@@ -13,6 +13,7 @@
  * 同步程序会重试（网络抖动、超时后不知道写没写成），所以写评论必须幂等：
  * Idempotency-Key 优先，没有时按 sourceRef，见 OpenCommentRequest。
  */
+import { tr } from '../lib/locale'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
@@ -197,7 +198,7 @@ export async function createOpenComment(input: OpenCommentInput): Promise<OpenCo
     data: {
       ticketId: ticket.id,
       action: 'COMMENTED',
-      description: `${authorName} 添加了${internal ? '内部' : ''}评论`,
+      description: tr(`${authorName} 添加了${internal ? '内部' : ''}评论`, `${authorName} added ${internal ? 'an internal comment' : 'a comment'}`),
       performedById: null,
       performedByName: authorName,
       metadata: {
@@ -281,7 +282,7 @@ export async function failFollowup(tenantId: string, id: string, reason: string)
     data: {
       ticketId: f.ticketId,
       action: 'AI_FOLLOWUP_FAILED',
-      description: `AI 追问失败：${oneLine(reason, 200)}`,
+      description: tr(`AI 追问失败：${oneLine(reason, 200)}`, `AI follow-up failed: ${oneLine(reason, 200)}`),
       performedById: null,
       performedByName: null,
       isAutomatic: true,

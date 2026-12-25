@@ -61,6 +61,7 @@ import {
   type InstallState,
   type ReleaseResult,
 } from "./api"
+import { ReleaseNotes, UpgradeAttention } from "./release-notes"
 
 type Phase = InstallState | "restarting" | "stalled"
 
@@ -116,6 +117,7 @@ export function UpdateSettings({
     if (notified.current === key) return
     notified.current = key
     void queryClient.invalidateQueries({ queryKey: releaseKeys.status })
+    void queryClient.invalidateQueries({ queryKey: releaseKeys.history })
     if (stalled) {
       toast.error(t("settings.update.stalledDesc"))
     } else if (install?.state === "healthy") {
@@ -169,6 +171,7 @@ export function UpdateSettings({
   const status = data?.status ?? null
   const running = status?.staged?.running_version ?? "-"
   const available = status?.available?.version ?? null
+  const notes = status?.available?.notes ?? []
   const staged = status?.staged?.staged_version ?? null
   const stagedReady = !!staged && staged === available
   const checking = check.isPending || isFetching
@@ -287,6 +290,13 @@ export function UpdateSettings({
         </FieldGroup>
       </FramePanel>
 
+      {available ? (
+        // 跨多个版本时说明很长，限高滚动，别把下面的安装按钮推出屏幕
+        <FramePanel data-testid="available-notes" className="max-h-[28rem] overflow-y-auto">
+          <ReleaseNotes notes={notes} />
+        </FramePanel>
+      ) : null}
+
       <FrameFooter className="flex flex-row flex-wrap items-center justify-end gap-3">
         {/* 自愿订阅：只是外链，本系统不上报任何信息 */}
         <a
@@ -328,13 +338,16 @@ export function UpdateSettings({
       </FrameFooter>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="data-[size=default]:sm:max-w-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("settings.update.confirmTitle", staged ?? "")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("settings.update.confirmTitle", running, staged ?? "")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("settings.update.confirmDesc", running)}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="max-h-[45vh] min-w-0 overflow-y-auto empty:hidden">
+            <UpgradeAttention notes={notes} />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction

@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/ticket-detail.en.png" alt="Ticket detail: description, AI analysis, ticket properties and SLA progress" width="92%">
+  <img src=".github/assets/demo.gif" alt="An alert arrives, a ticket is opened automatically, AI triage suggests raising it to P1, and the analyst moves it to In Progress" width="92%">
 </p>
 
 ## Why SignalDesk

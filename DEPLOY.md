@@ -51,6 +51,8 @@ curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/inst
 | `--dir /srv/signaldesk` | 安装目录（默认 `/opt/signaldesk`） |
 | `--mirror github` / `--mirror cn` | 下载源；等价环境变量 `SIGNALDESK_MIRROR`。`cn` 国内镜像暂未开放 |
 | `--download-only` | 只下载校验到当前目录，不安装（离线主机用，见方式二） |
+| `--bundle SignalDesk-1.4.0.tar.gz` | 不下载，装本机上的交付包（断网主机用，同目录要有它的 `.sha256`） |
+| `--yes` | 升级时不询问，直接装 |
 | 环境变量 `SIGNALDESK_ADMIN_EMAIL` | 首个管理员邮箱（默认 `admin@example.com`） |
 | 环境变量 `SIGNALDESK_URL` | 浏览器访问的地址，首次安装时写入 `.env`（默认 `http://<本机首个 IP>:3000`） |
 
@@ -115,7 +117,8 @@ AI 模型、SMTP、SIEM 接入不走环境变量：登录后在「设置」里�
 curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | bash -s -- --download-only
 ```
 
-把 `SignalDesk-<版本>.tar.gz` 和 `.sha256` 拷到目标主机：
+把 `SignalDesk-<版本>.tar.gz`、`.sha256` 和 `install.sh` 拷到目标主机，`sudo bash install.sh --bundle SignalDesk-<版本>.tar.gz` 会完成
+下面的全部步骤（要求 Linux、root 与已装好的 Docker）。要自己控制每一步时手动装：
 
 ```bash
 sha256sum -c SignalDesk-<版本>.tar.gz.sha256
@@ -496,7 +499,9 @@ docker compose logs --since 1h app      # 最近一小时
    除离线许可证外，各版本每天从 GitHub 下载一次签名的发版清单检查新版本（不向 Reallysec 发送任何数据）；气隙环境设
    `SIGNALDESK_UPDATE_CHECK=0` 关闭，改用下面两种方式。
 2. **重跑安装脚本**：`curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | sudo bash`，保留 `.env` 与 `data/`。
-3. **离线主机**：按方式二 A 拿到新版交付包，解压到安装目录（覆盖 `docker-compose.yml`、`rst-update.sh`），
+   动手前会列出跳过的每一版更新说明并询问（`--yes` 跳过；没有终端时直接装）。没装完不会自动回滚，后台「更新记录」里记为失败。
+3. **离线主机**：把新版交付包、`.sha256` 和 `install.sh` 拷过去，`sudo bash install.sh --bundle SignalDesk-<版本>.tar.gz`，过程同上。
+   也可以手动装：解压到安装目录（覆盖 `docker-compose.yml`、`rst-update.sh`），
    `docker load` 新镜像，`.env` 里 `APP_IMAGE_TAG` 改成新版本，`docker compose up -d`。
 
 ---

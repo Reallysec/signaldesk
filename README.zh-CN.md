@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/ticket-detail.zh.png" alt="工单详情：描述、AI 分析、工单属性与 SLA 进度" width="92%">
+  <img src=".github/assets/demo.gif" alt="告警进来后自动建单，AI 分诊建议升到 P1，分析员把工单改为处理中" width="92%">
 </p>
 
 ## 为什么选 SignalDesk

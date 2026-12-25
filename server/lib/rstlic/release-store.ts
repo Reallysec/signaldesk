@@ -26,6 +26,7 @@ import { type LicenseError } from './errors'
 import { verifyToken, type Pem } from './verifier'
 import { extractTarGz } from './tar-extract'
 import { APP_VERSION } from '../version'
+import { sanitizeReleaseNotes, type ReleaseNote } from '../release-notes'
 
 /** P2 在线更新:更新提示(企业版心跳带回,或社区版读 GitHub 签名清单得出,design §4.1)。 */
 export interface ReleaseArtifact {
@@ -38,6 +39,8 @@ export interface ReleaseOffer {
   version?: string
   manifest_url?: string
   artifacts?: ReleaseArtifact[]
+  /** 签名清单里的更新说明；心跳带回的提示没有 */
+  notes?: ReleaseNote[]
 }
 
 /** 本产品稳定 app_id;manifest 的 app_id 必须等于它。 */
@@ -55,6 +58,8 @@ export interface VerifiedManifest {
   release_version: string
   artifacts: Array<{ kind?: string; sha256: string; size?: number }>
   min_updater_version: number
+  /** 1.3.3 起的清单才有；同一签名覆盖 */
+  release_notes: ReleaseNote[]
 }
 
 export interface ReleaseStatus {
@@ -189,6 +194,17 @@ export class ReleaseStore {
       release_version: version,
       artifacts: arts as VerifiedManifest['artifacts'],
       min_updater_version: minUp,
+      release_notes: sanitizeReleaseNotes(payload.release_notes),
+    }
+  }
+
+  /** 已暂存版本的更新说明：读暂存区里的签名原文重新验签，读不到或验不过就当没有 */
+  async stagedNotes(): Promise<{ version: string; notes: ReleaseNote[] } | null> {
+    try {
+      const m = this.verifyManifest(await readFile(join(this.staging, MANIFEST_TOKEN_FILE), 'utf-8'))
+      return { version: m.release_version, notes: m.release_notes }
+    } catch {
+      return null
     }
   }
 
@@ -262,9 +278,11 @@ export class ReleaseStore {
     await writeFile(join(this.staging, MANIFEST_TOKEN_FILE), token + '\n', 'utf-8')
 
     // 3. 全部验证通过后才原子翻转指针 —— rst-update.sh 读它安装,内嵌已验 manifest 免重取。
+    // 更新说明不写进指针：rst-update.sh 用 sed 按键名取值，说明正文里出现同名键会取错
+    const { release_notes: _notes, ...pointerManifest } = manifest
     await this.writePointer({
       staged_version: manifest.release_version,
-      manifest,
+      manifest: pointerManifest,
       artifacts: staged,
       min_updater_version: manifest.min_updater_version,
       staged_at: new Date().toISOString(),

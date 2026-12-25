@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../../lib/locale'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma'
 import { logger } from '../../lib/logger'
@@ -346,10 +347,10 @@ export async function advancePage(pageId: string, now: Date = new Date()): Promi
     })
     if (!res.count) return 'LOST_RACE'
     logger.error({ pageId: page.id, ticketId: page.ticketId }, `[OnCall] 呼叫无人确认：${page.title}`)
-    await timeline(page.ticketId, 'ONCALL_EXHAUSTED', `值班呼叫无人确认（${page.title}），请主管跟进`, { pageId: page.id })
+    await timeline(page.ticketId, 'ONCALL_EXHAUSTED', tr(`值班呼叫无人确认（${page.title}），请主管跟进`, `No one acknowledged the on-call page (${page.title}). A manager needs to follow up.`), { pageId: page.id })
     // 红线：单子不能停在一个不响应的被呼人名下（评审 2）
     const dm = await dutyManagerFor(tenantId, now).catch(() => null)
-    if (dm) await ensureOwner(page, dm, '值班呼叫无人确认').catch(() => {})
+    if (dm) await ensureOwner(page, dm, tr('值班呼叫无人确认', 'No one acknowledged the on-call page')).catch(() => {})
     writeAuditLog({
       tenantId,
       userName: '系统',
@@ -392,16 +393,20 @@ export async function advancePage(pageId: string, now: Date = new Date()): Promi
 
   // 到值班主管这一站：负责人还是没响应的被呼人（或没人）就条件改派给主管
   if (plan.stage === MANAGER_STAGE) {
-    await ensureOwner({ ...page, targetUserIds: [...page.targetUserIds, t.userId] }, { id: t.userId, name: t.userName }, '一线未确认，交由值班主管').catch(
+    await ensureOwner({ ...page, targetUserIds: [...page.targetUserIds, t.userId] }, { id: t.userId, name: t.userName }, tr('一线未确认，交由值班主管', 'Not acknowledged by the first line, handed to the duty manager')).catch(
       (err) => logger.warn({ err: (err as Error).message, pageId }, '[OnCall] 值班主管改派失败')
     )
   }
 
-  const label = plan.stage === MANAGER_STAGE ? '值班主管' : t.layerName
+  const toManager = plan.stage === MANAGER_STAGE
+  const label = toManager ? tr('值班主管', 'Duty manager') : t.layerName
   await timeline(
     page.ticketId,
     'ONCALL_PAGED',
-    `呼叫值班：${label} ${t.userName}（第 ${plan.attempt} 次），${paging.ackTimeoutMinutes} 分钟内未确认将${plan.stage === MANAGER_STAGE ? '标记为无人确认' : '重呼或升级'}`,
+    tr(
+      `呼叫值班：${label} ${t.userName}（第 ${plan.attempt} 次），${paging.ackTimeoutMinutes} 分钟内未确认将${toManager ? '标记为无人确认' : '重呼或升级'}`,
+      `Paged on-call: ${label} ${t.userName} (attempt ${plan.attempt}). If not acknowledged within ${paging.ackTimeoutMinutes} min, it will be ${toManager ? 'marked as unacknowledged' : 'paged again or escalated'}.`
+    ),
     { pageId: page.id, stage: plan.stage, attempt: plan.attempt, userId: t.userId }
   )
   await enqueueDelivery(tenantId, page.id, nextSeq)
@@ -486,7 +491,7 @@ async function ensureOwner(
     fromGroup: t.assignmentGroup,
     toGroup: t.assignmentGroup,
   }
-  await timeline(page.ticketId, 'ASSIGNED', `${reason}：${describeOwnershipChange(change)}`, { ...ownershipMetadata(change), via: 'ONCALL', pageId: page.id })
+  await timeline(page.ticketId, 'ASSIGNED', `${reason}${tr('：', ': ')}${describeOwnershipChange(change)}`, { ...ownershipMetadata(change), via: 'ONCALL', pageId: page.id })
   eventBus.emit(page.tenantId, { type: 'TICKET_ASSIGNED', payload: { ticketId: page.ticketId } })
   // 与人工指派同一条通知链路：新负责人收「工单已分配给您」（确认人自己接手时 actorId 是他，通知链路会排除他本人）
   triggerNotification('TICKET_ASSIGNED', {
@@ -762,7 +767,7 @@ async function timeline(ticketId: string | null, action: string, description: st
         action,
         description,
         performedById: by?.id ?? null,
-        performedByName: by?.name ?? '系统',
+        performedByName: by?.name ?? tr('系统', 'System'),
         isAutomatic: !by,
         metadata: JSON.parse(JSON.stringify(metadata)),
       },
@@ -858,14 +863,17 @@ export async function ackPage(
     await timeline(
       page.ticketId,
       'ONCALL_ACKED',
-      `${actor.name} 确认了值班呼叫（${via === 'TELEGRAM' ? 'Telegram' : '网页'}，用时 ${formatDuration(mtta)}）`,
+      tr(
+        `${actor.name} 确认了值班呼叫（${via === 'TELEGRAM' ? 'Telegram' : '网页'}，用时 ${formatDuration(mtta)}）`,
+        `${actor.name} acknowledged the on-call page (${via === 'TELEGRAM' ? 'Telegram' : 'web'}, after ${Math.floor(mtta / 60)} min ${mtta % 60} s)`
+      ),
       { pageId: page.id, via, mttaSeconds: mtta },
       { id: actor.userId, name: actor.name }
     )
     // 跨租户作业的平台管理员不做某个客户工单的负责人
     if (user.tenantId === tenantId) {
       const others = page.targetUserIds.filter((id) => id !== actor.userId)
-      assigned = await ensureOwner({ ...page, targetUserIds: others }, { id: actor.userId, name: actor.name }, '确认值班呼叫', actor.userId).catch(() => false)
+      assigned = await ensureOwner({ ...page, targetUserIds: others }, { id: actor.userId, name: actor.name }, tr('确认值班呼叫', 'On-call page acknowledged'), actor.userId).catch(() => false)
     }
     getChatNotifier()
       .postToTicketThread(tenantId, page.ticketId, { kind: 'process', text: `[值班呼叫] ${actor.name} 已确认 · ${page.title}` })

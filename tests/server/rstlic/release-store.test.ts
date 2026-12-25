@@ -12,7 +12,7 @@ import { makeMinter } from './minter'
 const m = makeMinter(2048)
 
 /** 造一个签名 manifest + 对应的假构件字节 + release 提示。 */
-function makeRelease(opts: { version: string; content: string; kind?: string; appId?: string }) {
+function makeRelease(opts: { version: string; content: string; kind?: string; appId?: string; notes?: unknown }) {
   const bytes = Buffer.from(opts.content, 'utf-8')
   const sha = createHash('sha256').update(bytes).digest('hex')
   const manifest = m.signToken({
@@ -20,6 +20,7 @@ function makeRelease(opts: { version: string; content: string; kind?: string; ap
     release_version: opts.version,
     artifacts: [{ kind: opts.kind ?? 'image', sha256: sha, size: bytes.length }],
     min_updater_version: 1,
+    ...(opts.notes === undefined ? {} : { release_notes: opts.notes }),
   })
   const release = {
     version: opts.version,
@@ -36,6 +37,27 @@ describe('ReleaseStore(P2 在线更新暂存)', () => {
   })
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('签名清单里的更新说明:暂存后能读出来,不写进 current.json;形状不对的条目丢掉', async () => {
+    const good = { version: '2.0.0', published_at: '2027-01-01T00:00:00Z', notes_zh: '中', notes_en: 'en' }
+    const { manifest, release, bytes } = makeRelease({
+      version: '2.0.0',
+      content: 'IMG',
+      notes: [good, { version: '1.9"; rm -rf /', notes_en: 'x' }, 'junk', { version: '1.8.0' }],
+    })
+    const s = store({ manifest, bytes })
+    await s.downloadAndStage(release)
+    expect(await s.stagedNotes()).toEqual({ version: '2.0.0', notes: [good] })
+    expect(readFileSync(join(dir, 'current.json'), 'utf-8')).not.toContain('release_notes')
+  })
+
+  it('旧清单没有更新说明:照常暂存,说明为空', async () => {
+    const { manifest, release, bytes } = makeRelease({ version: '2.0.0', content: 'IMG' })
+    const s = store({ manifest, bytes })
+    expect(await s.stagedNotes()).toBeNull()
+    await s.downloadAndStage(release)
+    expect(await s.stagedNotes()).toEqual({ version: '2.0.0', notes: [] })
   })
 
   function store(deps: { manifest: string; bytes?: Buffer; onVerifyFailed?: (r: string) => void }) {

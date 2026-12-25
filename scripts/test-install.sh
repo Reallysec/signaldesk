@@ -83,5 +83,52 @@ run "$T/s1" env SIGNALDESK_COS_BASE="$COS" bash "$SCRIPT" --mirror cn --version 
 [ "$rc" != 0 ] && none_in "$T/s1" && echo "$out" | grep -q 'failed its sha256 check' \
   && ok "archive not matching its .sha256 is refused and deleted" || bad "sha mismatch ($out)"
 
+# 本地交付包：校验不过、缺 .sha256、文件名不对都在动手前停下（Linux 与 root 检查在它前面，这里只取这一段来跑）
+bundle_check() { ( set -e; STEM=SignalDesk; BUNDLE="$1"; say() { echo "$*"; }; fail() { echo "ERROR: $*"; exit 1; }
+  eval "$(sed -n '/^if \[ -n "\$BUNDLE" \]; then$/,/^fi$/p' "$SCRIPT")"; echo "version=$VERSION" ) 2>&1 || true; }
+mkdir -p "$T/b"; cp "$C/1.0.1/"* "$C/2.0.0/"* "$T/b/"; cp "$T/b/SignalDesk-1.0.1.tar.gz" "$T/b/SignalDesk-1.0.9.tar.gz"; cp "$T/b/SignalDesk-1.0.1.tar.gz" "$T/b/other.tar.gz"
+bundle_check "$T/b/SignalDesk-1.0.1.tar.gz" | grep -q '^version=1.0.1$' \
+  && ok "--bundle: verified, version taken from the file name" || bad "--bundle good"
+bundle_check "$T/b/SignalDesk-2.0.0.tar.gz" | grep -q 'failed its sha256' && bundle_check "$T/b/SignalDesk-1.0.9.tar.gz" | grep -q 'missing ' \
+  && bundle_check "$T/b/other.tar.gz" | grep -q 'must be named' \
+  && ok "--bundle: bad checksum, missing .sha256 and wrong name are refused" || bad "--bundle refusals"
+
+# 升级前列出的说明：只取 (from, to] 的英文部分，「Before you upgrade」与其余分开
+eval "$(sed -n '/^release_notes()/,/^}/p' "$SCRIPT")"
+cat > "$T/notes.md" <<'MD'
+## 1.10.0 — 2027-01-03
+Ten.
+### Before you upgrade
+- back up ten
+### Fixes
+- fix ten
+<!-- zh -->
+### 升级前请注意
+- 中文
+---
+## 1.9.0 — 2027-01-02
+### New
+- new nine
+---
+## 1.8.0 — 2027-01-01
+### Before you upgrade
+- old eight
+MD
+att="$(release_notes "$T/notes.md" 1.8.0 1.10.0 attention)"; rest="$(release_notes "$T/notes.md" 1.8.0 1.10.0 rest)"
+[ "$att" = "$(printf '[1.10.0]\n  - back up ten')" ] \
+  && ok "upgrade notes: attention part of the skipped versions only" || bad "attention ($att)"
+[ "$rest" = "$(printf '[1.10.0]\n  Ten.\n  ### Fixes\n  - fix ten\n[1.9.0]\n  ### New\n  - new nine')" ] \
+  && ok "upgrade notes: every skipped version listed, newest first" || bad "rest ($rest)"
+
+# 升级起点：平时取 .env；上次装同一版失败过（.env 已是新版本号）就取失败记录里的起点；重装同一版不算升级
+prev_of() { ( VERSION="$1"; DIR="$2"; eval "$(sed -n '/^is_version()/,/^if ! is_version/p' "$SCRIPT")"; echo "[$PREV_VERSION]" ); }
+D="$T/up"; mkdir -p "$D/.rst-update"
+echo 'APP_IMAGE_TAG=1.3.2' > "$D/.env"; a="$(prev_of 1.4.0 "$D")"
+echo 'APP_IMAGE_TAG=1.4.0' > "$D/.env"; b="$(prev_of 1.4.0 "$D")"
+st() { printf '{"state":"%s","version":"1.4.0","from_version":"1.3.2","requested_by":"installer","started_at":"x"}\n' "$1" > "$D/.rst-update/install-status.json"; }
+st failed; c="$(prev_of 1.4.0 "$D")"; st healthy; d="$(prev_of 1.4.0 "$D")"
+[ "$a$b$c$d" = "[1.3.2][][1.3.2][]" ] \
+  && ok "upgrade start version: .env, or the failed attempt when retrying the same version" || bad "start version ($a$b$c$d)"
+
 echo "---"; echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = 0 ]

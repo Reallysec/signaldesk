@@ -1,7 +1,7 @@
 {
   "name": "signaldesk",
   "private": true,
-  "version": "1.3.2",
+  "version": "1.4.0",
   "description": "AI-native security operations ticketing platform for SOC teams — alert triage, ticketing, SIEM query and AI-assisted response, self-hosted.",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/reallysec/signaldesk",

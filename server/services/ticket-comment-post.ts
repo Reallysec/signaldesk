@@ -10,6 +10,7 @@
  * 只管写入与副作用，不管权限：调用方先按可见范围取到工单（网页端 loadTicketInScope，
  * Telegram 端 services/soc/telegram/commands.ts 用同一个 ticketScopeWhereFor）。
  */
+import { tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { eventBus } from '../lib/event-bus'
@@ -94,7 +95,7 @@ export async function postTicketComment(
     data: {
       ticketId: ticket.id,
       action: 'COMMENTED',
-      description: `${actor.name} 添加了${internal ? '内部' : ''}评论`,
+      description: tr(`${actor.name} 添加了${internal ? '内部' : ''}评论`, `${actor.name} added ${internal ? 'an internal comment' : 'a comment'}`),
       performedById: actor.userId,
       performedByName: actor.name,
       ...(input.timelineMetadata ? { metadata: input.timelineMetadata as object } : {}),

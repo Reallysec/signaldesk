@@ -11,6 +11,7 @@
 import { createHash } from 'crypto'
 import { isIP } from 'net'
 import { stableFingerprint } from './alert-correlation'
+import { serverLang, type Lang } from '../lib/locale'
 
 export function normalizeAlert(provider: string, payload: any) {
   const base = {
@@ -526,33 +527,38 @@ export function siemRefKey(ref: SiemRef): Omit<SiemRef, 'at'> {
  * Copilot 推来的工单带调查报告：报告整段放最前面（上限同告警描述，REPORT_MAX），
  * 告警摘要与原始事件在后 —— 分析员打开工单先看到的应是结论，不是 JSON。
  */
-export function buildTicketDescription(alert: ReturnType<typeof normalizeAlert>): string {
+export function buildTicketDescription(
+  alert: ReturnType<typeof normalizeAlert>,
+  // webhook 没有用户语言，跟实例默认语言走，否则英文实例的工单里全是中文小标题
+  lang: Lang = serverLang()
+): string {
+  const t = (zh: string, en: string) => (lang === 'zh' ? zh : en)
   const lines: string[] = []
   if (alert.report) {
     lines.push(alert.report.slice(0, REPORT_MAX), '', '---', '')
   }
-  lines.push(`## 告警信息`)
+  lines.push(`## ${t('告警信息', 'Alert details')}`)
   // 报文里来的值一律过 mdInline，防止伪造列表行 / 链接 / 围栏
   const list = (vals: string[]) => mdInline(vals.join(', '))
-  lines.push(`- **告警 ID**: ${mdInline(alert.alertId)}`)
-  lines.push(`- **严重度**: ${mdInline(alert.severity)}`)
-  if (alert.ruleName) lines.push(`- **规则名称**: ${mdInline(alert.ruleName)}`)
-  if (alert.category) lines.push(`- **分类**: ${mdInline(alert.category)}`)
-  lines.push(`- **告警时间**: ${alert.alertTime.toISOString()}`)
+  lines.push(`- **${t('告警 ID', 'Alert ID')}**: ${mdInline(alert.alertId)}`)
+  lines.push(`- **${t('严重度', 'Severity')}**: ${mdInline(alert.severity)}`)
+  if (alert.ruleName) lines.push(`- **${t('规则名称', 'Rule')}**: ${mdInline(alert.ruleName)}`)
+  if (alert.category) lines.push(`- **${t('分类', 'Category')}**: ${mdInline(alert.category)}`)
+  lines.push(`- **${t('告警时间', 'Alert time')}**: ${alert.alertTime.toISOString()}`)
   // 列表中间不能有空行：空行会把它拆成两个「松散」列表，渲染出来间距忽大忽小
-  if (alert.sourceIps.length) lines.push(`- **源 IP**: ${list(alert.sourceIps)}`)
-  if (alert.destIps.length) lines.push(`- **目标 IP**: ${list(alert.destIps)}`)
-  if (alert.usernames.length) lines.push(`- **用户名**: ${list(alert.usernames)}`)
-  if (alert.hostnames.length) lines.push(`- **主机名**: ${list(alert.hostnames)}`)
+  if (alert.sourceIps.length) lines.push(`- **${t('源 IP', 'Source IP')}**: ${list(alert.sourceIps)}`)
+  if (alert.destIps.length) lines.push(`- **${t('目标 IP', 'Destination IP')}**: ${list(alert.destIps)}`)
+  if (alert.usernames.length) lines.push(`- **${t('用户名', 'User')}**: ${list(alert.usernames)}`)
+  if (alert.hostnames.length) lines.push(`- **${t('主机名', 'Host')}**: ${list(alert.hostnames)}`)
   const link = alert.externalLink ? markdownUrl(alert.externalLink) : null
-  if (link) lines.push(`- **Splunk**: [在 Splunk 中查看](${link})`)
+  if (link) lines.push(`- **Splunk**: [${t('在 Splunk 中查看', 'View in Splunk')}](${link})`)
 
   // 三个小节同一级标题（## → 渲染成同一字号），避免「原始描述」比「告警信息」小一号
   if (alert.mitreTactics.length) {
     lines.push('')
     lines.push(`## MITRE ATT&CK`)
-    lines.push(`- **战术**: ${list(alert.mitreTactics)}`)
-    if (alert.mitreTechniques.length) lines.push(`- **技术**: ${list(alert.mitreTechniques)}`)
+    lines.push(`- **${t('战术', 'Tactics')}**: ${list(alert.mitreTactics)}`)
+    if (alert.mitreTechniques.length) lines.push(`- **${t('技术', 'Techniques')}**: ${list(alert.mitreTechniques)}`)
   }
 
   // 告警描述 = [报告 + 分隔线 +] 原始事件 [+ 「Splunk: 链接」]。报告已经在最前面、链接已经进了
@@ -565,8 +571,8 @@ export function buildTicketDescription(alert: ReturnType<typeof normalizeAlert>)
   }
   if (rest.trim()) {
     lines.push('')
-    lines.push(`## 原始描述`)
-    lines.push(...rawBlock(rest, alert.provider === 'SPLUNK'))
+    lines.push(`## ${t('原始描述', 'Original description')}`)
+    lines.push(...rawBlock(rest, alert.provider === 'SPLUNK', lang))
   }
 
   return lines.join('\n')
@@ -580,7 +586,8 @@ const RAW_MAX = 4000
  * Splunk 的 _raw 日志行放 ```text。其他平台的非 JSON 描述是对方写好的说明文字，照旧按 Markdown 渲染。
  * 截断只截代码块里的内容、围栏照样闭合；内容里自带 ``` 时用更长的围栏，内容就跑不出代码块。
  */
-function rawBlock(raw: string, rawIsLog: boolean): string[] {
+function rawBlock(raw: string, rawIsLog: boolean, uiLang: Lang): string[] {
+  const zh = uiLang === 'zh'
   let body = raw.trim()
   let lang = ''
   try {
@@ -607,9 +614,9 @@ function rawBlock(raw: string, rawIsLog: boolean): string[] {
   const longestRun = Math.max(0, ...(body.match(/`+/g) ?? []).map((m) => m.length))
   const fence = '`'.repeat(Math.max(3, longestRun + 1))
   const out = [`${fence}${lang}`, body, fence]
-  if (truncated && reformatted) out.push('', `*（已格式化并截断，共 ${total} 字符；原文见告警的原始报文）*`)
-  else if (truncated) out.push('', `*（已截断，共 ${total} 字符；完整内容见告警的原始报文）*`)
-  else if (reformatted) out.push('', `*（已格式化，原文见告警的原始报文）*`)
+  if (truncated && reformatted) out.push('', zh ? `*（已格式化并截断，共 ${total} 字符；原文见告警的原始报文）*` : `*(Reformatted and truncated, ${total} characters in total. See the alert's raw payload for the original.)*`)
+  else if (truncated) out.push('', zh ? `*（已截断，共 ${total} 字符；完整内容见告警的原始报文）*` : `*(Truncated, ${total} characters in total. See the alert's raw payload for the full text.)*`)
+  else if (reformatted) out.push('', zh ? `*（已格式化，原文见告警的原始报文）*` : `*(Reformatted. See the alert's raw payload for the original.)*`)
   return out
 }
 

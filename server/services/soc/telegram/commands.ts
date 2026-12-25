@@ -13,6 +13,7 @@
  *   5. 权限：与网页端同一套 —— 按 ticketScopeWhereFor 取得到这张单才能动（网页端评论与改状态
  *      的门禁就是这一条，见 routes/tickets.ts loadTicketInScope），写入走同一个 service
  */
+import { tr } from '../../../lib/locale'
 import { prisma } from '../../../lib/prisma'
 import { logger } from '../../../lib/logger'
 import { stripNul } from '../../../lib/nul-bytes'
@@ -504,7 +505,9 @@ async function ask(c: CardContext, question: string) {
     data: {
       ticketId: ticket.id,
       action: 'AI_FOLLOWUP_REQUESTED',
-      description: `${user.name} 发起 AI 追问：${question.length > 200 ? question.slice(0, 199) + '…' : question}`,
+      description:
+        tr(`${user.name} 发起 AI 追问：`, `${user.name} asked the AI a follow-up: `) +
+        (question.length > 200 ? question.slice(0, 199) + '…' : question),
       performedById: user.userId,
       performedByName: user.name,
       metadata: { followupId: f.id, ...c.origin },

@@ -31,7 +31,7 @@ import { getRedisConnection } from '../lib/redis'
 import { JobQueue } from '../lib/job-queue'
 import { trackWorker } from '../lib/shutdown'
 import { stripNul } from '../lib/nul-bytes'
-import { serverLang } from '../lib/locale'
+import { serverLang, tr } from '../lib/locale'
 import { loadEmailBrand, sendEmail, type EmailPayload, type SmtpConfig } from './email'
 import { EMAIL_TEXT } from './email-text'
 import { isMailAddress } from '../domain/mail-address'
@@ -70,6 +70,12 @@ export function mailReplyLimits(): { perTicketPerHour: number; perTenantPerHour:
     perTenantPerHour: num(process.env.MAIL_REPLY_MAX_PER_TENANT_HOUR, 300),
   }
 }
+
+const noReplyAddress = () =>
+  tr(
+    '收件箱没有回信地址：客户的回复不会回到收件箱，请先在收件箱设置 Reply-To',
+    'The mailbox has no reply address, so customer replies would not come back. Set Reply-To on the mailbox first.'
+  )
 
 /** 不重试的失败：配置缺失、收件人非法、超速。重试只会在同样的条件下再失败几次 */
 export class MailReplyError extends Error {}
@@ -441,8 +447,8 @@ async function checkRate(tenantId: string, ticketId: string): Promise<void> {
     logger.warn({ err: (err as Error).message }, '[MailReply] 速率计数不可用，放行')
     return
   }
-  if (counts[0] > perTenantPerHour) throw new MailReplyError(`超出租户发信上限（每小时 ${perTenantPerHour} 封）`)
-  if (counts[1] > perTicketPerHour) throw new MailReplyError(`超出单张工单发信上限（每小时 ${perTicketPerHour} 封）`)
+  if (counts[0] > perTenantPerHour) throw new MailReplyError(tr(`超出租户发信上限（每小时 ${perTenantPerHour} 封）`, `Tenant sending limit reached (${perTenantPerHour} emails per hour)`))
+  if (counts[1] > perTicketPerHour) throw new MailReplyError(tr(`超出单张工单发信上限（每小时 ${perTicketPerHour} 封）`, `Sending limit for this ticket reached (${perTicketPerHour} emails per hour)`))
 }
 
 async function writeTimeline(
@@ -467,7 +473,7 @@ export async function recordMailReplyFailure(data: MailReplyJobData, to: string 
       data.tenantId,
       data.ticketId,
       MAIL_REPLY_FAILED,
-      `邮件回复发送失败${to ? `（${to}）` : ''}：${reason}`.slice(0, 500),
+      tr(`邮件回复发送失败${to ? `（${to}）` : ''}：${reason}`, `Email reply failed${to ? ` (${to})` : ''}: ${reason}`).slice(0, 500),
       { commentId: data.commentId, to, reason: reason.slice(0, 300) }
     )
   } catch (err) {
@@ -512,19 +518,19 @@ export async function processMailReply(
   if (!target) return { status: 'skipped', reason: 'not-mail-ticket' }
 
   try {
-    if (!target.mailbox) throw new MailReplyError('来源收件箱已删除')
+    if (!target.mailbox) throw new MailReplyError(tr('来源收件箱已删除', 'The source mailbox was deleted'))
     // 管理员关掉了这个收件箱的回信：按配置不发，也不算失败
     if (!target.mailbox.replyEnabled) return { status: 'skipped', reason: 'reply-disabled' }
 
     const replyTo = mailboxReplyAddress(target.mailbox)
     // 推不出收件箱地址：客户点「回复」会回到发信渠道的地址，而那个信箱没人轮询，回复就丢了。
     // 宁可不发，界面上已提示先配 Reply-To（mailReplyHint.blocked）
-    if (!replyTo) throw new MailReplyError('收件箱没有回信地址：客户的回复不会回到收件箱，请先在收件箱设置 Reply-To')
+    if (!replyTo) throw new MailReplyError(noReplyAddress())
     const channel = await pickReplyChannel(tenantId, replyTo)
-    if (!channel) throw new MailReplyError('没有可用的邮件发信渠道（集成 → 邮件服务）')
+    if (!channel) throw new MailReplyError(tr('没有可用的邮件发信渠道（集成 → 邮件服务）', 'No outgoing email channel is available (Integrations → Email)'))
     // 原始发件人是本系统自己的发件地址：那封信本该被 inbound-mail 当自发信丢掉，回过去就是自己给自己发
     if (channel.config.fromAddress.toLowerCase() === target.to.toLowerCase()) {
-      throw new MailReplyError('收件人是本系统的发件地址')
+      throw new MailReplyError(tr('收件人是本系统的发件地址', 'The recipient is an address this system sends from'))
     }
 
 
@@ -548,7 +554,7 @@ export async function processMailReply(
 
     await sendEmail(channel.id, channel.config, payload)
 
-    await writeTimeline(tenantId, ticketId, MAIL_REPLY_SENT, `已邮件回复 ${target.to}`, {
+    await writeTimeline(tenantId, ticketId, MAIL_REPLY_SENT, tr(`已邮件回复 ${target.to}`, `Email reply sent to ${target.to}`), {
       commentId,
       to: target.to,
       messageId,
@@ -614,14 +620,14 @@ export async function enqueueMailReply(
     if (!hint) return
     // 收件箱推不出回信地址：不发（评论框已提示），时间线留一条，免得分析员以为客户收到了
     if (hint.blocked) {
-      await recordMailReplyFailure(data, hint.to, '收件箱没有回信地址：客户的回复不会回到收件箱，请先在收件箱设置 Reply-To')
+      await recordMailReplyFailure(data, hint.to, noReplyAddress())
       return
     }
     await getQueue().add(MAIL_REPLY_JOB, data, { jobId: mailReplyJobId(commentId) })
   } catch (err) {
     const reason = (err as Error).message
     logger.error({ ticketId: ticket.id, commentId, err: reason }, '[MailReply] 回信入队失败')
-    await recordMailReplyFailure(data, null, `入队失败：${reason}`)
+    await recordMailReplyFailure(data, null, tr(`入队失败：${reason}`, `Could not be queued: ${reason}`))
   }
 }
 

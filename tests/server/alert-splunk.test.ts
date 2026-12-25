@@ -506,6 +506,14 @@ describe('工单描述的 Markdown 排版', () => {
     expect(md(c2())).not.toContain('已格式化')
   })
 
+  it('英文实例：小标题、字段名和截断提示都是英文', () => {
+    const d = buildTicketDescription(normalizeAlert('SPLUNK', c2({ _raw: '{"a":1}' })), 'en')
+    expect(d.startsWith('## Alert details\n- **Alert ID**: ')).toBe(true)
+    expect(d).toContain('\n## Original description\n')
+    expect(d).toContain('*(Reformatted. ')
+    expect(d).not.toMatch(/[\u4e00-\u9fff]/)
+  })
+
   it('其他平台的非 JSON 描述照旧按 Markdown 输出', () => {
     const d = buildTicketDescription(normalizeAlert('generic', { title: 't', description: 'CPU **高**' }))
     expect(d.endsWith('\n## 原始描述\nCPU **高**')).toBe(true)

@@ -72,7 +72,10 @@ export function redactRelationEntry<E extends RelationTimelineEntry>(
     const entity = `${String(m.correlationField)}=${String(m.correlationKey)}`.slice(0, 200)
     return {
       ...entry,
-      description: `因同一实体 ${entity} 的更高严重度告警自动关联了 ${ids.length} 张同实体工单`,
+      description: tr(
+        `因同一实体 ${entity} 的更高严重度告警自动关联了 ${ids.length} 张同实体工单`,
+        `Linked automatically to ${ids.length} tickets on the same entity ${entity} after a more severe alert`
+      ),
       metadata: {
         ...m,
         relatedTicketIds: keep.map(([id]) => id),
@@ -102,4 +105,5 @@ export function redactRelationEntry<E extends RelationTimelineEntry>(
         : `关联了 ${count} 张你无权查看的工单`,
     metadata: { ...rest, hiddenLinkedCount: count },
   }
-}
+}import { tr } from '../lib/locale'
+

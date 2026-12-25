@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { triggerNotification } from './notification'
@@ -208,13 +209,13 @@ export async function settleKeptOwnership(
 function ownershipNote(owner: SettledOwnership, change: OwnershipChange): string {
   // 「从谁转给谁」统一由 ownership-change 拼，与 PATCH / 批量 / 分派规则同一口径
   const moved = describeOwnershipChange(change)
-  if (!owner.kept) return moved ? `，${moved}` : ''
-  const head = '，目标级别没有可用的负责组'
-  const tail = moved ? `（${moved}）` : ''
-  if (owner.fallbackReason === 'NO_SUPERVISOR') return `${head}；原负责方无人在职，也没有可用的值班主管，需尽快人工指派${tail}`
-  if (owner.fallbackReason === 'NO_OWNER') return `${head}；原负责方无人在职，转值班主管${owner.supervisorName ? ` ${owner.supervisorName}` : ''}${tail}`
-  if (change.fromAssigneeId && !owner.assigneeId) return `${head}；原负责人已不在职，交回原组 ${owner.group} 组池${tail}`
-  return `${head}，保留原负责人与组`
+  if (!owner.kept) return moved ? `${tr('，', ', ')}${moved}` : ''
+  const head = tr('，目标级别没有可用的负责组', ', no group is available at the target level')
+  const tail = moved ? tr(`（${moved}）`, ` (${moved})`) : ''
+  if (owner.fallbackReason === 'NO_SUPERVISOR') return `${head}${tr('；原负责方无人在职，也没有可用的值班主管，需尽快人工指派', '; no one on the original side is active and no duty manager is available, assign it manually as soon as possible')}${tail}`
+  if (owner.fallbackReason === 'NO_OWNER') return `${head}${tr('；原负责方无人在职，转值班主管', '; no one on the original side is active, moved to the duty manager')}${owner.supervisorName ? ` ${owner.supervisorName}` : ''}${tail}`
+  if (change.fromAssigneeId && !owner.assigneeId) return `${head}${tr(`；原负责人已不在职，交回原组 ${owner.group} 组池`, `; the original assignee is no longer active, returned to the ${owner.group} queue`)}${tail}`
+  return `${head}${tr('，保留原负责人与组', ', assignee and group unchanged')}`
 }
 
 /**
@@ -369,11 +370,11 @@ export async function escalateTicket(input: EscalateInput): Promise<EscalationRe
         ticketId: ticket.id,
         action: 'ESCALATED',
         description:
-          `工单升级 ${fromLevel} → ${toLevel}` +
+          `${tr('工单升级', 'Ticket escalated')} ${fromLevel} → ${toLevel}` +
           ownershipNote(owner, change) +
-          `：${input.reason}`,
+          `${tr('：', ': ')}${input.reason}`,
         performedById: input.actor?.id ?? null,
-        performedByName: input.actor?.name ?? (input.isAutomatic ? '系统' : null),
+        performedByName: input.actor?.name ?? (input.isAutomatic ? tr('系统', 'System') : null),
         isAutomatic: input.isAutomatic,
         metadata: {
           fromLevel,
@@ -466,7 +467,10 @@ export async function escalateOnBreach(breachId: string): Promise<EscalationResu
   const result = await escalateTicket({
     tenantId: breach.tenantId,
     ticketId: breach.ticketId,
-    reason: `SLA 违约自动升级（${breach.breachedNode} 超时 ${Math.round(breach.delayMinutes)} 分钟）`,
+    reason: tr(
+      `SLA 违约自动升级（${breach.breachedNode} 超时 ${Math.round(breach.delayMinutes)} 分钟）`,
+      `Escalated automatically after an SLA breach (${breach.breachedNode} overdue by ${Math.round(breach.delayMinutes)} min)`
+    ),
     isAutomatic: true,
     slaNode: breach.breachedNode,
   })

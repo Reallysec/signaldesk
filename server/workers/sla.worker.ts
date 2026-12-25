@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { Worker } from 'bullmq'
 import { trackWorker } from '../lib/shutdown'
 import { logger } from '../lib/logger'
@@ -67,7 +68,7 @@ const attachWorker = trackWorker(new Worker(
       data: {
         ticketId,
         action: 'SLA_ATTACHED',
-        description: `SLA 规则「${rule.name}」已挂载`,
+        description: tr(`SLA 规则「${rule.name}」已挂载`, `SLA rule "${rule.name}" applied`),
         metadata: {
           slaRuleId: rule.id,
           firstResponseDue: slaStatus.firstResponseDue,
@@ -283,7 +284,10 @@ async function checkOneTicket(
       data: {
         ticketId: ticket.id,
         action: 'SLA_BREACHED',
-        description: `SLA 违约：${nodeLabel(breach.node)}，超时 ${breach.delayMinutes} 分钟`,
+        description: tr(
+          `SLA 违约：${nodeLabel(breach.node)}，超时 ${breach.delayMinutes} 分钟`,
+          `SLA breached: ${nodeLabel(breach.node)}, overdue by ${breach.delayMinutes} min`
+        ),
         metadata: {
           node: breach.node,
           dueAt: breach.dueAt.toISOString(),
@@ -373,10 +377,10 @@ async function checkOneTicket(
 
 function nodeLabel(node: string): string {
   const labels: Record<string, string> = {
-    firstResponse: '首次响应',
-    firstHandle: '首次处理',
-    resolve: '解决',
-    close: '关闭',
+    firstResponse: tr('首次响应', 'first response'),
+    firstHandle: tr('首次处理', 'first action'),
+    resolve: tr('解决', 'resolution'),
+    close: tr('关闭', 'closure'),
   }
   return labels[node] || node
 }

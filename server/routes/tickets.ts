@@ -27,7 +27,7 @@ import { rematchSlaOnPriorityChange } from '../services/sla'
 import { enqueueAutomation, buildTicketFacts } from '../services/automation-events'
 import { describeOwnershipChange, groupChanged, loadUserNames, ownershipMetadata, type OwnershipChange } from '../services/ownership-change'
 import { getTicketSurvey } from '../services/survey'
-import { resolveLang } from '../lib/locale'
+import { resolveLang, tr } from '../lib/locale'
 import { AI_PROMPTS, DATE_LOCALE, FIELD_LABELS } from '../services/ai-prompts'
 import { saveObject, readObject, deleteObject } from '../lib/storage'
 import { safeDownloadContentType } from '../lib/upload-guard'
@@ -643,7 +643,7 @@ ticketRoutes.post('/', async (c) => {
       timeline: {
         create: {
           action: 'CREATED',
-          description: `工单由 ${user.name} 创建`,
+          description: tr(`工单由 ${user.name} 创建`, `Created by ${user.name}`),
           performedById: user.userId,
           performedByName: user.name,
         },
@@ -727,7 +727,7 @@ ticketRoutes.patch('/:id', async (c) => {
 
   // 构建时间线描述
   const changes: string[] = []
-  if (body.priority && body.priority !== existing.priority) changes.push(`优先级: ${existing.priority} → ${body.priority}`)
+  if (body.priority && body.priority !== existing.priority) changes.push(`${tr('优先级', 'Priority')}: ${existing.priority} → ${body.priority}`)
   const assigneeChanged = body.assigneeId !== undefined && body.assigneeId !== existing.assigneeId
   // 负责人 / 负责组变更单独记一条 ASSIGNED（清空负责人记 UNASSIGNED，只改组记 GROUP_CHANGED），写明从谁
   // 转给谁；与批量、分派规则、升级同一口径（services/ownership-change），升级策略的「最近一次改派」也认得出来
@@ -747,8 +747,8 @@ ticketRoutes.patch('/:id', async (c) => {
     ownership = next
   }
   const unassigned = assigneeChanged && body.assigneeId === null
-  if (body.tags) changes.push('标签已更新')
-  if (body.assetIds !== undefined) changes.push(`受影响资产已更新（${body.assetIds.length} 个）`)
+  if (body.tags) changes.push(tr('标签已更新', 'Tags updated'))
+  if (body.assetIds !== undefined) changes.push(tr(`受影响资产已更新（${body.assetIds.length} 个）`, `Affected assets updated (${body.assetIds.length})`))
 
   // 构建更新数据，避免直接 spread nullable 字段
   const updateData: Record<string, unknown> = {}
@@ -942,7 +942,7 @@ ticketRoutes.post('/bulk', async (c) => {
             timeline: {
               create: {
                 action: newAssignee ? 'ASSIGNED' : 'UNASSIGNED',
-                description: `${newAssignee ? '批量指派' : '批量取消指派'}：${describeOwnershipChange(change)}`,
+                description: `${newAssignee ? tr('批量指派：', 'Bulk assignment: ') : tr('批量取消指派：', 'Bulk unassignment: ')}${describeOwnershipChange(change)}`,
                 performedById: user.userId,
                 performedByName: user.name,
                 metadata: ownershipMetadata(change),
@@ -972,7 +972,7 @@ ticketRoutes.post('/bulk', async (c) => {
             timeline: {
               create: {
                 action: 'UPDATED',
-                description: `批量优先级变更: ${ticket.priority} → ${priority}`,
+                description: `${tr('批量优先级变更', 'Bulk priority change')}: ${ticket.priority} → ${priority}`,
                 performedById: user.userId,
                 performedByName: user.name,
               },
@@ -1070,7 +1070,7 @@ ticketRoutes.post('/:id/playbook', async (c) => {
     where: { id },
     data: {
       customFields: customFields as any,
-      timeline: { create: { action: 'PLAYBOOK_APPLIED', description: `套用处置剧本: ${playbook.title}`, performedById: user.userId, performedByName: user.name } },
+      timeline: { create: { action: 'PLAYBOOK_APPLIED', description: tr(`套用处置剧本: ${playbook.title}`, `Playbook applied: ${playbook.title}`), performedById: user.userId, performedByName: user.name } },
     },
   })
 
@@ -1284,7 +1284,7 @@ ticketRoutes.post('/:id/ai-analyze', async (c) => {
       data: {
         ticketId: id,
         action: 'AI_ANALYZED',
-        description: `${user.name} 触发了 AI 分析 (${aiConfig.modelParams.model}, ${result.tokensUsed} tokens, ${result.durationMs}ms)`,
+        description: `${tr(`${user.name} 触发了 AI 分析`, `${user.name} ran an AI analysis`)} (${aiConfig.modelParams.model}, ${result.tokensUsed} tokens, ${result.durationMs}ms)`,
         performedById: user.userId,
         performedByName: user.name,
       },
@@ -1378,7 +1378,7 @@ ticketRoutes.post('/:id/attachments', bodyLimit({ maxSize: ATTACHMENT_MAX_BYTES 
     data: {
       ticketId: id,
       action: 'ATTACHMENT_ADDED',
-      description: `${user.name} 上传了附件: ${file.name}`,
+      description: tr(`${user.name} 上传了附件: ${file.name}`, `${user.name} uploaded an attachment: ${file.name}`),
       performedById: user.userId,
       performedByName: user.name,
     },
@@ -1464,7 +1464,7 @@ ticketRoutes.delete('/:id/attachments/:attachmentId', async (c) => {
     data: {
       ticketId: attachment.ticketId,
       action: 'ATTACHMENT_REMOVED',
-      description: `${user.name} 删除了附件: ${attachment.filename}`,
+      description: tr(`${user.name} 删除了附件: ${attachment.filename}`, `${user.name} deleted an attachment: ${attachment.filename}`),
       performedById: user.userId,
       performedByName: user.name,
     },
@@ -1725,14 +1725,14 @@ ticketRoutes.post('/:id/relations', async (c) => {
     data: [
       {
         ticketId: id, action: 'RELATION_ADDED',
-        description: `${user.name} 关联了工单 ${target.ticketNumber}（${body.relationType}）`,
+        description: tr(`${user.name} 关联了工单 ${target.ticketNumber}（${body.relationType}）`, `${user.name} linked ticket ${target.ticketNumber} (${body.relationType})`),
         performedById: user.userId, performedByName: user.name, isAutomatic: false,
         // 对端 id：详情接口据此判断查看人看不看得到对端（看不到就收成计数）
         metadata: { targetTicketId: body.targetTicketId, relationType: body.relationType },
       },
       {
         ticketId: body.targetTicketId, action: 'RELATION_ADDED',
-        description: `${user.name} 关联了工单 ${source.ticketNumber}（${inverse}）`,
+        description: tr(`${user.name} 关联了工单 ${source.ticketNumber}（${inverse}）`, `${user.name} linked ticket ${source.ticketNumber} (${inverse})`),
         performedById: user.userId, performedByName: user.name, isAutomatic: false,
         metadata: { targetTicketId: id, relationType: inverse },
       },
@@ -1782,7 +1782,7 @@ ticketRoutes.delete('/:id/relations/:relationId', async (c) => {
   await prisma.ticketTimeline.create({
     data: {
       ticketId: id, action: 'RELATION_REMOVED',
-      description: `${user.name} 移除了一个工单关联`,
+      description: tr(`${user.name} 移除了一个工单关联`, `${user.name} removed a ticket link`),
       performedById: user.userId, performedByName: user.name,
       metadata: { targetTicketId: rel.targetTicketId, relationType: rel.relationType },
     },

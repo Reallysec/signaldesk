@@ -16,7 +16,7 @@
 
 import { join } from 'node:path'
 
-import { serverTimezone } from '../lib/locale'
+import { serverTimezone, tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { loadSealedModule } from './license'
@@ -384,7 +384,10 @@ export async function autoAssignTicket(
       data: {
         ticketId,
         action: 'ASSIGNED',
-        description: `系统自动分派：${describeOwnershipChange(change)} (规则: ${matchedRule.name}, 策略: ${matchedRule.strategy})`,
+        description: tr(
+          `系统自动分派：${describeOwnershipChange(change)} (规则: ${matchedRule.name}, 策略: ${matchedRule.strategy})`,
+          `Assigned automatically: ${describeOwnershipChange(change)} (rule: ${matchedRule.name}, strategy: ${matchedRule.strategy})`
+        ),
         isAutomatic: true,
         metadata: { ...ownershipMetadata(change), ruleName: matchedRule.name, strategy: matchedRule.strategy },
       },

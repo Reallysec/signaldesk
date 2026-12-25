@@ -9,6 +9,8 @@
 #       --dir <path>        安装目录（默认 /opt/signaldesk）
 #       --mirror github|cn  github：只用 GitHub Releases；cn：先国内镜像（腾讯云 COS）再 GitHub。
 #                           默认先 GitHub，失败再国内镜像。等价环境变量 SIGNALDESK_MIRROR。
+#       --bundle <file>     不下载，装本机上的交付包（断网主机；同目录要有它的 .sha256）
+#       -y, --yes           升级时不询问，直接装（没有终端时本来就不询问）
 #       SIGNALDESK_URL / SIGNALDESK_ADMIN_EMAIL（环境变量）  首次安装写入的访问地址与管理员邮箱
 #       --download-only     只下载并校验交付包到当前目录，不安装（拷到断网主机手动部署）
 #
@@ -30,14 +32,16 @@ GH_BASE="${SIGNALDESK_GITHUB_BASE:-https://github.com/$GH_REPO/releases}"
 # 容器以 UID 65532（distroless nonroot）运行，bind mount 的目录要归它。
 APP_UID=65532
 
-VERSION=""; DOWNLOAD_ONLY=0; MIRROR="${SIGNALDESK_MIRROR:-}"
+VERSION=""; DOWNLOAD_ONLY=0; ASSUME_YES=0; BUNDLE=""; MIRROR="${SIGNALDESK_MIRROR:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --download-only) DOWNLOAD_ONLY=1; shift ;;
+    -y|--yes) ASSUME_YES=1; shift ;;
+    --bundle)  BUNDLE="${2:?}"; shift 2 ;;
     --version) VERSION="${2#v}"; shift 2 ;;
     --dir)     DIR="${2:?}"; shift 2 ;;
     --mirror)  MIRROR="${2:?}"; shift 2 ;;
-    -h|--help) sed -n '4,15p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '4,17p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -60,6 +64,18 @@ if [ "$DOWNLOAD_ONLY" = 0 ]; then
   [ "$(id -u)" = 0 ] || fail "run as root: pipe to 'sudo bash'."
   command -v docker >/dev/null || fail "Docker Engine 24+ is required. Install it first, e.g.: curl -fsSL https://get.docker.com | sh"
   docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required (the docker compose plugin)."
+fi
+
+# 本地交付包：版本号取自文件名，校验与下载的一样严格
+if [ -n "$BUNDLE" ]; then
+  [ -f "$BUNDLE" ] || fail "bundle not found: $BUNDLE"
+  BUNDLE="$(cd "$(dirname "$BUNDLE")" && pwd)/$(basename "$BUNDLE")"
+  VERSION="$(basename "$BUNDLE" | sed -n "s/^$STEM-\([0-9][0-9.]*\)\.tar\.gz$/\1/p")"
+  [ -n "$VERSION" ] || fail "bundle must be named $STEM-<version>.tar.gz: $BUNDLE"
+  [ -f "$BUNDLE.sha256" ] || fail "missing $BUNDLE.sha256; copy it next to the bundle"
+  (cd "$(dirname "$BUNDLE")" && sha256sum -c "$(basename "$BUNDLE").sha256" >/dev/null 2>&1) \
+    || fail "$BUNDLE failed its sha256 check. Nothing was installed."
+  say "== $BUNDLE: sha256 OK"
 fi
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
@@ -118,14 +134,12 @@ fetch_bundle() {
 if [ "$DOWNLOAD_ONLY" = 1 ]; then
   fetch_bundle
   say "== saved $PWD/$ARCHIVE and $ARCHIVE.sha256"
-  say "   on the target host: sha256sum -c $ARCHIVE.sha256 && tar xzf $ARCHIVE && cd $STEM-$VERSION"
-  say "   then: docker load -i $STEM-images-$VERSION.tar && cp .env.example .env"
-  say "   fill in .env, then: mkdir -p data uploads backups && sudo chown -R $APP_UID:$APP_UID data uploads && docker compose up -d"
+  say "   copy both files and install.sh to the target host, then: sudo bash install.sh --bundle $ARCHIVE"
   exit 0
 fi
 
 cd "$WORK"
-fetch_bundle
+if [ -n "$BUNDLE" ]; then ARCHIVE="$BUNDLE"; else fetch_bundle; fi
 say "== $PRODUCT $VERSION -> $DIR"
 
 # ── 解压到固定目录 ────────────────────────────────────────────────────────────
@@ -135,6 +149,66 @@ say "== $PRODUCT $VERSION -> $DIR"
 if [ -d "$DIR/.rst-update/lock" ] || [ -d "$DIR/data/release/.lock" ]; then
   fail "an online update is running (lock $DIR/.rst-update/lock). Wait for it to finish, or if you are sure it is stale (no rst-update.sh / updater install running), remove the lock directory, then re-run."
 fi
+
+# ── 升级：动手之前先列出跳过的每一版说明，问一句 ─────────────────────────────
+# 版本号要拿来比较、写进 JSON，先校验格式：.env 是人手改过的，包名来自下载源
+is_version() { printf '%s' "$1" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; }
+PREV_VERSION=""
+[ ! -f "$DIR/.env" ] || PREV_VERSION="$(sed -n 's/^APP_IMAGE_TAG=\(.*\)$/\1/p' "$DIR/.env" | tail -1 | tr -d '\r')"
+# 上次装这一版没装完：.env 已经是新版本号了，起点要从上次的失败记录里取，否则这次的结果不会记下来
+LAST_STATUS="$DIR/.rst-update/install-status.json"
+if [ "$PREV_VERSION" = "$VERSION" ] && [ -f "$LAST_STATUS" ] \
+  && grep -q "^{\"state\":\"failed\",\"version\":\"$VERSION\",.*\"requested_by\":\"installer\"" "$LAST_STATUS"; then
+  PREV_VERSION="$(sed -n 's/^.*"from_version":"\([0-9.]*\)".*$/\1/p' "$LAST_STATUS" | head -1)"
+fi
+if ! is_version "$PREV_VERSION" || ! is_version "$VERSION" || [ "$PREV_VERSION" = "$VERSION" ]; then PREV_VERSION=""; fi
+release_notes() {  # <notes.md> <from> <to> <attention|rest>：(from, to] 每一版的英文说明，attention 只取 Before you upgrade
+  awk -v from="$2" -v to="$3" -v want="$4" '
+    function cmp(a, b,   x, y, i) { split(a, x, "."); split(b, y, ".")
+      for (i = 1; i <= 4; i++) if (x[i] + 0 != y[i] + 0) return x[i] + 0 > y[i] + 0 ? 1 : -1
+      return 0 }
+    { sub(/\r$/, "") }
+    /^## [0-9]/ { v = $2; hit = cmp(v, from) > 0 && cmp(v, to) <= 0; part = "rest"; shown = 0; next }
+    /^(---$|<!-- zh -->)/ { hit = 0; next }
+    /^### / { part = ($0 == "### Before you upgrade") ? "attention" : "rest"; if (part == "attention") next }
+    hit && part == want && NF { if (!shown) print "[" v "]"; shown = 1; print "  " $0 }' "$1"
+}
+if [ -n "$PREV_VERSION" ]; then
+  say "== upgrading from $PREV_VERSION to $VERSION"
+  if tar xzf "$ARCHIVE" -C "$WORK" --strip-components=1 "$STEM-$VERSION/RELEASE-NOTES.md" 2>/dev/null; then
+    NOTICES="$(release_notes "$WORK/RELEASE-NOTES.md" "$PREV_VERSION" "$VERSION" attention || true)"
+    CHANGES="$(release_notes "$WORK/RELEASE-NOTES.md" "$PREV_VERSION" "$VERSION" rest || true)"
+    if [ -n "$NOTICES" ]; then say ""; say "== before you upgrade"; say "$NOTICES"; fi
+    if [ -n "$CHANGES" ]; then say ""; say "== what changes"; say "$CHANGES"; fi
+    say ""
+  else
+    say "   release notes are not available in this bundle"
+  fi
+  # curl | sudo bash 时 stdin 是脚本本身，要从终端读；没有终端（定时任务、CI）照旧直接装
+  if [ "$ASSUME_YES" = 0 ] && { : < /dev/tty; } 2>/dev/null; then
+    printf 'Upgrade from %s to %s now? [y/N] ' "$PREV_VERSION" "$VERSION" > /dev/tty
+    read -r ANSWER < /dev/tty || ANSWER=""
+    case "$ANSWER" in [yY]|[yY][eE][sS]) ;; *) say "== cancelled; nothing was changed"; exit 0 ;; esac
+  fi
+fi
+
+# 后台「更新记录」经 updater 读这份状态。写在只有 root 能进的 .rst-update/，app 改不到。
+# 只写结局，不写 installing：updater 重启时见到 installing 会去跑 rst-update.sh --recover。
+UPGRADE_DONE=0; STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+write_update_status() {  # <healthy|failed> <message>
+  local f="$DIR/.rst-update/install-status.json"
+  mkdir -p "$DIR/.rst-update" && chmod 700 "$DIR/.rst-update" || return 0
+  printf '{"state":"%s","version":"%s","from_version":"%s","requested_by":"installer","started_at":"%s","updated_at":"%s","message":"%s","log":[]}\n' \
+    "$1" "$VERSION" "$PREV_VERSION" "$STARTED_AT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" > "$f.tmp" && mv -f "$f.tmp" "$f" || return 0
+}
+on_exit() {
+  rm -rf "$WORK"
+  if [ -n "$PREV_VERSION" ] && [ "$UPGRADE_DONE" = 0 ]; then
+    write_update_status failed "安装包升级没有完成，不会自动回滚，请排除原因后重跑 install.sh。 / The installer did not finish and does not roll back automatically. Fix the cause and re-run install.sh."
+  fi
+}
+trap on_exit EXIT
+
 mkdir -p "$DIR"
 rm -f "$DIR"/"$STEM"-images-*.tar
 tar xzf "$ARCHIVE" -C "$DIR" --strip-components=1
@@ -204,6 +278,7 @@ for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/api/health/ready" 2>/dev/null; then
     # 管理员已建好，关掉开机 seed，免得下次启动再跑一遍
     if [ "$FIRST_INSTALL" = 1 ]; then sed -i 's/^SEED_ON_BOOT=1$/SEED_ON_BOOT=0/' .env; fi
+    UPGRADE_DONE=1; [ -z "$PREV_VERSION" ] || write_update_status healthy ""
     say ""
     say "== $PRODUCT $VERSION is running: http://$(hostname -I 2>/dev/null | awk '{print $1}'):$PORT"
     if [ "$FIRST_INSTALL" = 1 ]; then

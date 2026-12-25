@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { HTTPException } from 'hono/http-exception'
@@ -550,7 +551,7 @@ userRoutes.delete('/:id', requireRoles('SOC_MANAGER', 'OPS_ADMIN'), async (c) =>
       data: openTicketIds.map((ticketId) => ({
         ticketId,
         action: 'UNASSIGNED',
-        description: `负责人 ${existing.name} 的账号已删除，自动取消指派`,
+        description: tr(`负责人 ${existing.name} 的账号已删除，自动取消指派`, `Unassigned automatically: the account of ${existing.name} was deleted`),
         performedById: user.userId,
         performedByName: user.name,
         isAutomatic: true,

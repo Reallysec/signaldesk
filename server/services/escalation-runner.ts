@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import type { Prisma, TicketPriority, TicketStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
@@ -201,32 +202,35 @@ export { pickDutyManager } from './oncall/schedule'
 
 // ========== 文案（服务端中文，进时间线 / 站内通知 / Telegram） ==========
 
-const NODE_LABEL: Record<string, string> = {
-  firstResponse: '首次响应',
-  firstHandle: '首次处置',
-  resolve: '解决',
+const NODE_LABEL: Record<string, [zh: string, en: string]> = {
+  firstResponse: ['首次响应', 'First response'],
+  firstHandle: ['首次处置', 'First action'],
+  resolve: ['解决', 'Resolution'],
 }
 
 export function describeTrigger(step: EscalationStep): string {
   switch (step.trigger) {
     case 'UNASSIGNED':
-      return `未认领超过 ${step.afterMinutes} 分钟`
+      return tr(`未认领超过 ${step.afterMinutes} 分钟`, `Unclaimed for over ${step.afterMinutes} min`)
     case 'NO_RESPONSE':
-      return `未响应超过 ${step.afterMinutes} 分钟`
+      return tr(`未响应超过 ${step.afterMinutes} 分钟`, `No response for over ${step.afterMinutes} min`)
     case 'UNRESOLVED':
-      return `未解决超过 ${step.afterMinutes} 分钟`
-    case 'SLA_PERCENT':
-      return `${NODE_LABEL[step.slaNode ?? ''] ?? step.slaNode}时限已用 ${step.percent}%`
+      return tr(`未解决超过 ${step.afterMinutes} 分钟`, `Unresolved for over ${step.afterMinutes} min`)
+    case 'SLA_PERCENT': {
+      const label = NODE_LABEL[step.slaNode ?? '']
+      const node = label ? tr(...label) : step.slaNode
+      return tr(`${node}时限已用 ${step.percent}%`, `${node} time ${step.percent}% used`)
+    }
   }
 }
 
-const FALLBACK_LABEL: Record<FallbackReason, string> = {
-  GROUP_NOT_FOUND: '目标组不存在或已停用',
-  GROUP_NO_ACTIVE_MEMBERS: '目标组没有在职成员',
-  GROUP_MANAGER_UNAVAILABLE: '目标组组长不在职，交由组内认领',
-  ON_CALL_NOT_AVAILABLE: '没有可用的值班人，按值班主管处理',
-  NO_OWNER: '工单无可用负责人或负责组',
-  NO_SUPERVISOR: '租户内没有在职的主管或运维管理员',
+const FALLBACK_LABEL: Record<FallbackReason, [zh: string, en: string]> = {
+  GROUP_NOT_FOUND: ['目标组不存在或已停用', 'the target group does not exist or is disabled'],
+  GROUP_NO_ACTIVE_MEMBERS: ['目标组没有在职成员', 'the target group has no active members'],
+  GROUP_MANAGER_UNAVAILABLE: ['目标组组长不在职，交由组内认领', 'the group lead is not active, left for the group to claim'],
+  ON_CALL_NOT_AVAILABLE: ['没有可用的值班人，按值班主管处理', 'no one is on call, handed to the duty manager'],
+  NO_OWNER: ['工单无可用负责人或负责组', 'the ticket has no available assignee or group'],
+  NO_SUPERVISOR: ['租户内没有在职的主管或运维管理员', 'the tenant has no active manager or operations admin'],
 }
 
 // ========== 执行一级 ==========
@@ -336,14 +340,15 @@ export async function fireStep(
   }
 
   const parts: string[] = []
-  if (toLevel !== fromLevel) parts.push(`级别 ${fromLevel} → ${toLevel}`)
-  if (newPriority) parts.push(`优先级 ${ticket.priority} → ${newPriority}`)
+  if (toLevel !== fromLevel) parts.push(`${tr('级别', 'Level')} ${fromLevel} → ${toLevel}`)
+  if (newPriority) parts.push(`${tr('优先级', 'Priority')} ${ticket.priority} → ${newPriority}`)
   // 「从谁转给谁」与 PATCH / 批量 / 手动升级同一口径（ownership-change）
   const moved = describeOwnershipChange(change)
-  if (moved) parts.push(assigneeChanged && !ownership.assigneeId ? `${moved}，交由组内认领` : moved)
-  if (ownership.fallbackReason) parts.push(`兜底：${FALLBACK_LABEL[ownership.fallbackReason]}`)
+  if (moved) parts.push(assigneeChanged && !ownership.assigneeId ? `${moved}${tr('，交由组内认领', ', left for the group to claim')}` : moved)
+  if (ownership.fallbackReason) parts.push(`${tr('兜底：', 'Fallback: ')}${tr(...FALLBACK_LABEL[ownership.fallbackReason])}`)
   const description =
-    `触发升级「${stepLabel}」：${triggerLabel}` + (parts.length ? `；${parts.join('；')}` : '')
+    tr(`触发升级「${stepLabel}」：${triggerLabel}`, `Escalation "${stepLabel}" triggered: ${triggerLabel}`) +
+    parts.map((p) => tr('；', '; ') + p).join('')
 
   const triggerSnapshot = {
     trigger: step.trigger,
@@ -388,7 +393,7 @@ export async function fireStep(
           ticketId: ticket.id,
           action: 'SLA_ESCALATED',
           description,
-          performedByName: '系统',
+          performedByName: tr('系统', 'System'),
           isAutomatic: true,
           metadata: {
             escalationId: row.id,
@@ -415,7 +420,7 @@ export async function fireStep(
 
   if (ownership.fallbackReason === 'NO_SUPERVISOR' || ownership.fallbackReason === 'NO_OWNER') {
     logger.error(
-      `[EscalationPolicy] ${ticket.ticketNumber} 升级后无可用负责人：${FALLBACK_LABEL[ownership.fallbackReason]}`
+      `[EscalationPolicy] ${ticket.ticketNumber} 升级后无可用负责人：${tr(...FALLBACK_LABEL[ownership.fallbackReason])}`
     )
   }
 
@@ -445,7 +450,7 @@ export async function fireStep(
   // 新规则的升级级别以新 slaRuleId 为幂等键重新起算 —— P3 升到 P1 后理应按 P1 的升级链走。
   // rematch 自己吞错返回 false，这里再兜一层，和上面的通知 / Telegram 同口径
   if (newPriority) {
-    await rematchSlaOnPriorityChange(ticket.tenantId, ticket.id, { performedByName: '系统', isAutomatic: true }).catch(
+    await rematchSlaOnPriorityChange(ticket.tenantId, ticket.id, { performedByName: tr('系统', 'System'), isAutomatic: true }).catch(
       (err) => {
         logger.error({ err: (err as Error).message }, `[EscalationPolicy] ${ticket.ticketNumber} 重挂 SLA 规则失败`)
         return false

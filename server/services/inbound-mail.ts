@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { createHash } from 'node:crypto'
 import { HTTPException } from 'hono/http-exception'
 import type { ParsedMail } from 'mailparser'
@@ -360,7 +361,7 @@ async function createTicketFromMail(
       timeline: {
         create: {
           action: 'CREATED',
-          description: `工单由邮件建单创建，来自 ${fromAddr}`,
+          description: tr(`工单由邮件建单创建，来自 ${fromAddr}`, `Created from an email sent by ${fromAddr}`),
           performedByName: reporter?.name ?? displayName,
         },
       },
@@ -541,12 +542,15 @@ export async function processInboundMail(
           ticketId: ticket.id,
           action: 'EMAIL_REPLIED',
           description: autoReply
-            ? `收到自动回复 / 退信：${mail.fromAddress ?? ''}（已存为内部评论）`
+            ? tr(`收到自动回复 / 退信：${mail.fromAddress ?? ''}（已存为内部评论）`, `Automatic reply or bounce received: ${mail.fromAddress ?? ''} (saved as an internal comment)`)
             : spoofed
-              ? `收到邮件回信：${mail.fromAddress ?? ''}（发件人认证未通过，或邮件服务器没有给出认证结果，无法确认是本人，已存为内部评论）`
+              ? tr(
+                  `收到邮件回信：${mail.fromAddress ?? ''}（发件人认证未通过，或邮件服务器没有给出认证结果，无法确认是本人，已存为内部评论）`,
+                  `Email reply received: ${mail.fromAddress ?? ''} (sender authentication failed or the mail server gave no result, so the sender is unconfirmed; saved as an internal comment)`
+                )
               : requester.isRequester
-              ? `收到报单人邮件回信：${mail.fromAddress ?? ''}`
-              : `收到邮件回信：${mail.fromAddress ?? ''}（不是本单报单人，已存为内部评论）`,
+              ? tr(`收到报单人邮件回信：${mail.fromAddress ?? ''}`, `Email reply received from the requester: ${mail.fromAddress ?? ''}`)
+              : tr(`收到邮件回信：${mail.fromAddress ?? ''}（不是本单报单人，已存为内部评论）`, `Email reply received: ${mail.fromAddress ?? ''} (not the requester of this ticket; saved as an internal comment)`),
           performedByName: authorName,
           isAutomatic: true,
           metadata: { commentId: comment.id, from: mail.fromAddress ?? null, fromRequester: requester.isRequester, ...(autoReply ? { autoReply: true } : {}), ...(spoofed ? { authFailed: true } : {}) },
@@ -564,7 +568,7 @@ export async function processInboundMail(
           ticket as StatusTicket,
           'REOPENED',
           // origin 标出来源：状态通报里操作人写「客户邮件回信」，不把发件人的名字 / 邮箱发进群
-          { reason: '客户邮件回信', origin: { source: 'mail_reply' } }
+          { reason: tr('客户邮件回信', 'Customer replied by email'), origin: { source: 'mail_reply' } }
         )
         if (reopened.ok) status = 'REOPENED'
         else logger.warn({ ticketId: ticket.id, reason: reopened.reason }, '[InboundMail] 回信重开失败，仅追加评论')

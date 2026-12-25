@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import type { Prisma } from '@prisma/client'
 import { aiTriageQueue } from '../lib/queue'
 import { prisma } from '../lib/prisma'
@@ -80,7 +81,7 @@ export function afterAlertLinked(tenantId: string, ticketId: string, alertId: st
 
 /** 谁在改状态：人（路由的 AuthUser）或系统（邮件回信重开、自动化），系统 userId 为 null */
 /** 静默流转在时间线与审计描述末尾追加的说明 */
-export const SILENT_NOTE = '（静默结案，未推送）'
+const silentNote = () => tr('（静默结案，未推送）', ' (closed silently, not pushed)')
 
 export interface StatusActor {
   userId: string | null
@@ -281,13 +282,13 @@ export async function changeTicketStatus(
   if (status === 'REOPENED') await reactivateCascadedAlerts(tenantId, ticket.id)
 
   // 时间线与绩效计数同事务：计数漏写没有补偿任务，时间线成功而计数失败就永远对不上账
-  const label = `${opts.bulk ? '批量' : ''}状态变更: ${ticket.status} → ${status}`
+  const label = `${opts.bulk ? tr('批量状态变更', 'Bulk status change') : tr('状态变更', 'Status changed')}: ${ticket.status} → ${status}`
   // 结案说明也进描述：时间线界面只渲染 description，放在 metadata 里人看不到
   const closureLabel = closureCode
-    ? ` [结案码: ${closureCode}]${closure.kind === 'set' && closure.note ? ` 结案说明: ${closure.note}` : ''}`
+    ? ` [${tr('结案码', 'Closure code')}: ${closureCode}]${closure.kind === 'set' && closure.note ? ` ${tr('结案说明', 'Closure note')}: ${closure.note}` : ''}`
     : ''
   // 静默流转在时间线与审计里写明：群里看不到这次结案，回头查的人要知道是有意不推的
-  const silentLabel = opts.silent ? SILENT_NOTE : ''
+  const silentLabel = opts.silent ? silentNote() : ''
   await prisma.$transaction([
     prisma.ticketTimeline.create({
       data: {

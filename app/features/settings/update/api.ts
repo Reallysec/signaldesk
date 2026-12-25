@@ -12,9 +12,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiFetch } from "@/lib/api"
 
+/** 与 server/lib/release-notes.ts 同形 */
+export interface ReleaseNote {
+  version: string
+  published_at: string
+  notes_zh: string
+  notes_en: string
+}
+
 export interface ReleaseStatus {
   license: { status: string; mode: string }
-  available: { version: string } | null
+  /** notes：当前版本到可用版本之间每一版的说明，新的在前；取不到时为空 */
+  available: { version: string; notes: ReleaseNote[] } | null
   staged: {
     running_version: string
     staged_version: string | null
@@ -33,6 +42,8 @@ export interface ReleaseResult {
 
 export const releaseKeys = {
   status: ["release", "status"] as const,
+  history: ["release", "history"] as const,
+  notice: ["release", "notice"] as const,
 }
 
 function errorMessage(raw: any, fallback: string): string {
@@ -252,4 +263,62 @@ export function useDownloadRelease() {
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: releaseKeys.status }),
   })
+}
+
+// ---------------------------------------------------------------------------
+// 更新记录与更新后的提示
+// ---------------------------------------------------------------------------
+
+export interface UpdateRecord {
+  id: string
+  from: string | null
+  to: string
+  result: "SUCCESS" | "FAILED" | "ROLLED_BACK"
+  /** 这次操作结束后在跑的版本 */
+  running: string
+  method: "ONLINE" | "INSTALLER" | "CLI" | null
+  operator: string | null
+  message: string | null
+  finishedAt: string
+  notes: ReleaseNote[]
+}
+
+export interface UpdateHistoryData {
+  records: UpdateRecord[]
+  /** 没有记录时：当前及之前共三个版本的说明 */
+  recent: ReleaseNote[]
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const { res, parsed } = await call(path, "GET")
+  if (!res.ok || !parsed) throw new Error(errorMessage(parsed, `HTTP ${res.status}`))
+  return parsed as T
+}
+
+export function useUpdateHistory() {
+  return useQuery({
+    queryKey: releaseKeys.history,
+    queryFn: () => getJson<UpdateHistoryData>("/api/admin/release/history"),
+  })
+}
+
+export interface UpdateNoticeData {
+  from: string | null
+  to: string
+  notes: ReleaseNote[]
+}
+
+/** 每次进后台查一次，不随导航重查 */
+export function useUpdateNotice() {
+  return useQuery({
+    queryKey: releaseKeys.notice,
+    queryFn: async () =>
+      (await getJson<{ notice: UpdateNoticeData | null }>("/api/admin/release/notice")).notice,
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+export function useAckUpdateNotice() {
+  return useMutation({ mutationFn: () => post<{ ok: true }>("/api/admin/release/notice/ack") })
 }

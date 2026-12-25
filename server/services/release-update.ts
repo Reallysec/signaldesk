@@ -141,7 +141,7 @@ export async function checkGithubRelease(): Promise<ReleaseOffer | null> {
       .filter((a) => a.kind === 'bundle')
       .map((a) => ({ ...a, url: `${dl}/SignalDesk-${v}.tar.gz` }))
     if (artifacts.length === 0) throw new Error(`签名清单 ${v} 里没有交付包`)
-    releaseOffer = { version: v, manifest_url: `${dl}/${MANIFEST_ASSET}`, artifacts }
+    releaseOffer = { version: v, manifest_url: `${dl}/${MANIFEST_ASSET}`, artifacts, notes: manifest.release_notes }
     logger.info(`[Release] 可更新至 ${v}`)
   } catch (e) {
     const level = e instanceof ManifestVerifyError ? 'warn' : 'info'

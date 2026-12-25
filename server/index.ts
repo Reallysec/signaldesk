@@ -30,6 +30,7 @@ import { startMailReplyWorker } from './services/mail-reply'
 import { startAlertSuppressionSummaryWorker } from './workers/alert-suppression-summary.worker'
 import { startOnCallWorker } from './workers/oncall.worker'
 import { initLicense, stopLicense } from './services/license'
+import { startUpdateHistory } from './services/update-history'
 import { startInstanceHeartbeat, stopInstanceHeartbeat } from './services/instance-heartbeat'
 import { Queue } from 'bullmq'
 import { runShutdown, workers } from './lib/shutdown'
@@ -153,6 +154,9 @@ try {
 
 // 多实例检测(提示用,见 services/instance-heartbeat.ts)。在 initLicense 之后:警告要看许可证
 startInstanceHeartbeat()
+
+// 系统更新记录:启动时比对版本,并等 updater 给出这次安装的结果
+startUpdateHistory()
 
 // 启动后台 Workers
 startSlaWorkers().catch((err) => {

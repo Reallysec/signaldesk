@@ -14,6 +14,7 @@
  * 不给拿到别的 key 的人试探「这个指纹存在、只是 key 不对」的机会。
  * 接入凭据轮换后，轮换前入库的告警收不到新 key 发来的恢复事件（fail-safe：宁可不自动恢复，人工处理）。
  */
+import { tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { eventBus } from '../lib/event-bus'
@@ -98,7 +99,10 @@ export async function applyRecovery(
       data: {
         ticketId: alert.ticketId,
         action: 'ALERT_RECOVERED',
-        description: `告警已恢复（来源 ${provider} 发来恢复事件）: ${alert.title}`,
+        description: tr(
+          `告警已恢复（来源 ${provider} 发来恢复事件）: ${alert.title}`,
+          `Alert recovered (recovery event from ${provider}): ${alert.title}`
+        ),
         isAutomatic: true,
         metadata: { alertId: alert.id, provider },
       },
@@ -153,7 +157,7 @@ export async function maybeAutoResolveTicket(tenantId: string, ticketId: string)
     // 走到 RESOLVED 时显式带系统结案码 AUTO_RECOVERED：不给的话系统路径兜底落 AUTO_CLOSED，
     // 报表里分不出「来源告警自动恢复」与「自动化规则关单」
     const r = await changeTicketStatus(tenantId, RECOVERY_ACTOR, current, step, {
-      reason: '所有关联告警已恢复，自动解决',
+      reason: tr('所有关联告警已恢复，自动解决', 'All related alerts have recovered, resolved automatically'),
       ...(step === 'RESOLVED' ? { closure: { code: 'AUTO_RECOVERED' } } : {}),
     })
     if (!r.ok) {

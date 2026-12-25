@@ -43,6 +43,13 @@ vi.mock('../../server/services/license', () => ({
 }))
 
 const audits: any[] = []
+const reconciled = vi.fn(async () => 'settled')
+vi.mock('../../server/services/update-history', () => ({
+  safeReconcile: reconciled,
+  getUpdateHistory: async () => ({ records: [], recent: [] }),
+  getUpdateNotice: async () => null,
+  acknowledgeUpdateNotice: async () => {},
+}))
 vi.mock('../../server/services/audit', () => ({ writeAuditLog: (e: unknown) => audits.push(e) }))
 
 
@@ -86,6 +93,18 @@ const install = (body: unknown) =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
+
+describe('更新记录与提示接口', () => {
+  it.each([
+    ['GET', '/admin/release/history'],
+    ['GET', '/admin/release/notice'],
+    ['POST', '/admin/release/notice/ack'],
+  ])('%s %s:仅 OPS_ADMIN', async (method, path) => {
+    expect((await app.request(path, { method })).status).toBe(200)
+    role = 'SOC_ANALYST'
+    expect((await app.request(path, { method })).status).toBe(403)
+  })
+})
 
 describe('POST /admin/release/install', () => {
   it('非管理员:403,不碰 updater', async () => {

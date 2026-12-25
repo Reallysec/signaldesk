@@ -3,7 +3,7 @@
 // cron-parser 4 是 CJS 包，ESM 下具名导入在运行时拿不到，走默认导入
 import cronParser from 'cron-parser'
 import { HTTPException } from 'hono/http-exception'
-import { serverTimezone } from '../lib/locale'
+import { serverTimezone, tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { slaAttachQueue } from '../lib/queue'
 import { generateTicketNumber } from '../lib/ticket-number'
@@ -139,7 +139,7 @@ async function createTicketFromRule(rule: {
    */
 
   const ticketNumber = await generateTicketNumber(rule.tenantId)
-  const createdByName = `周期工单「${rule.name}」`
+  const createdByName = tr(`周期工单「${rule.name}」`, `Recurring ticket "${rule.name}"`)
 
   const ticket = await prisma.ticket.create({
     data: {
@@ -161,7 +161,7 @@ async function createTicketFromRule(rule: {
       timeline: {
         create: {
           action: 'CREATED',
-          description: `工单由${createdByName}自动创建`,
+          description: tr(`工单由${createdByName}自动创建`, `Created automatically by ${createdByName}`),
           performedByName: createdByName,
         },
       },

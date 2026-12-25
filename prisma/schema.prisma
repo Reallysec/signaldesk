@@ -2801,3 +2801,27 @@ model OnCallHandover {
   @@unique([scheduleId, layerId, shiftEnd])
   @@index([tenantId, createdAt(sort: Desc)])
 }
+
+/// 系统更新记录（server/services/update-history.ts）。整站级，没有 tenantId
+model SystemUpdate {
+  id             String    @id @default(cuid())
+  /// 去重键：updater 状态的 `<started_at>|<version>`，或启动时比对出来的 `detected:<上一行 id>` / `baseline`
+  statusKey      String    @unique
+  /// SUCCESS | FAILED | ROLLED_BACK | BASELINE（首次带此功能启动时的起点，不展示）
+  result         String
+  fromVersion    String?
+  toVersion      String
+  /// 这次操作结束后实际在跑的版本；最新一行的值就是「上次见到的版本」
+  runningVersion String
+  /// ONLINE | INSTALLER | CLI；判断不了时为空
+  method         String?
+  operator       String?
+  message        String?
+  /// 没装成的版本，说明不在当前镜像里，记录时把清单里的那几版存下来
+  notes          Json?
+  finishedAt     DateTime
+  acknowledgedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}

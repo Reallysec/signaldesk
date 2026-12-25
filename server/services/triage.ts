@@ -99,6 +99,10 @@ export async function triageTicket(ticketId: string, tenantId: string): Promise<
      */
     const guard = parseGuardFeatures(aiConfig.features)
     const parsed = sanitizeTriageResult(parseTriage(result.content), guard)
+    // 推理模型把输出上限全花在思考上时正文为空；不拦的话工单上只剩一个「AI 自动分诊」空壳，还记成成功
+    if (!hasTriageContent(parsed)) {
+      throw new Error('模型没有返回可用的分诊内容，可能是输出 Token 上限太小（推理模型需要更大的上限）')
+    }
 
     /*
      * 置信度阈值。
@@ -276,6 +280,11 @@ export function sanitizeTriageResult(t: TriageResult, guard: AiGuardFeatures): T
     suggestedCategory: t.suggestedCategory === undefined ? undefined : clean(t.suggestedCategory),
     recommendedActions: t.recommendedActions?.map(clean),
   }
+}
+
+/** 四个字段全空 = 模型没给出任何可用建议（只有置信度也不算） */
+export function hasTriageContent(t: TriageResult): boolean {
+  return Boolean(t.summary || t.suggestedPriority || t.suggestedCategory || t.recommendedActions?.length)
 }
 
 /** 解析 AI 返回的 JSON（容错：剥离可能的 ```json 代码块包裹） */

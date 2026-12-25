@@ -5,6 +5,7 @@ import { useEffect } from "react"
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router"
 
 import { AppShell } from "@/features/app-shell/components/app-shell"
+import { UpdateNotice } from "@/features/settings/update/update-notice"
 import { TopProgressBar } from "@/features/app-shell/components/top-progress-bar"
 import { ConnectionError } from "@/features/errors/connection-error"
 import { useSse } from "@/hooks/use-sse"
@@ -105,6 +106,8 @@ function AppLayout() {
         <AppShell>
           <Outlet />
         </AppShell>
+        {/* 更新后提示只给运维管理员；接口本身也只认 OPS_ADMIN */}
+        {user?.role === "OPS_ADMIN" ? <UpdateNotice /> : null}
       </DateFormatContext>
     </>
   )

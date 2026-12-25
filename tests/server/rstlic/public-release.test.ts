@@ -93,6 +93,7 @@ describe('从 GitHub 签名清单发现新版本', () => {
       version: '9.9.9',
       manifest_url: `${BASE}/download/v9.9.9/release-manifest.token`,
       artifacts: [{ kind: 'bundle', sha256: SHA, size: 42, url: `${BASE}/download/v9.9.9/SignalDesk-9.9.9.tar.gz` }],
+      notes: [],
     })
     expect(lic.getReleaseOffer()?.version).toBe('9.9.9')
   })

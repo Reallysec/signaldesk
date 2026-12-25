@@ -57,6 +57,8 @@ docker compose start app
 应用内「设置 → 在线更新」把新版本下载 + 验签到 `./data/release/staging/`（各版本都可用，除离线许可证外每天从 GitHub 读一次签名的发版清单；
 气隙环境可设 `SIGNALDESK_UPDATE_CHECK=0` 关掉）。暂存后两种装法：
 
+更新前，页面和确认窗口列出当前版本到新版本之间每一版的说明（取自签名清单），「升级前请注意」在最上面。更新后管理员第一次进后台看到一次提示，任意一位点「知道了」后不再显示。同一页的「更新记录」保留在数据库里，显示最近三次。
+
 **① 后台一键安装（1.2.5 起，推荐）**：「已暂存，待安装」旁点「立即安装」→ 确认。页面显示 验证中 → 安装中 → 重启中（约 20 秒，页面暂不可用属正常）→ 已完成，然后刷新页面加载新版本；失败显示「已回滚」或「失败」及原因。执行端是 compose 里的 `updater` 侧车：
 - app 带 `.env` 里的 `UPDATER_TOKEN` 调 updater 的 `POST /install`，只能「安装当前已暂存的版本」，不接受镜像名、路径或其他参数；点一下立即执行，不轮询、不定时。管理员操作记审计（类型「安装系统更新」）。
 - updater 跑 `rst-update.sh --verify-install <版本>`：先查 `./.rst-update/` 所在盘放得下两份镜像（私有拷贝 + `docker load` 解出的层，Docker 数据目录常与安装目录同盘）且还剩 2 GB（不够就在任何改动前停下），再把暂存的签名清单与镜像拷进 `./.rst-update/`（root 独占，app 容器看不到；不跟随符号链接、不卡 FIFO），然后用**当前运行的** app 镜像里的 `dist-server/cli/verify-release.js` 复核（`docker run --network none --read-only`，只读挂载）：签名 → 交付包 sha256 → 包内镜像 sha256，并拒绝降级/重装。交付包不拷贝，以只读挂载 + 单 fd 读原件。通过才 `docker load` 这份拷贝，之后与手动安装相同。进度写在 `./.rst-update/install-status.json`。

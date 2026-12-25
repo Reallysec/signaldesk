@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 
 /**
@@ -30,18 +31,18 @@ export function groupChanged(c: OwnershipChange): boolean {
 
 /** 有 id 没名字（账号已删、查不到）时退回「未知用户」，不把裸 id 写进描述 */
 function personLabel(id: string | null, name: string | null): string {
-  if (!id) return '未指派'
-  return name || '未知用户'
+  if (!id) return tr('未指派', 'Unassigned')
+  return name || tr('未知用户', 'Unknown user')
 }
 
 /** 「负责人 张三 → 李四；负责组 L1 → L2」；两边都没变返回空串 */
 export function describeOwnershipChange(c: OwnershipChange): string {
   const parts: string[] = []
   if (assigneeChanged(c)) {
-    parts.push(`负责人 ${personLabel(c.fromAssigneeId, c.fromAssigneeName)} → ${personLabel(c.toAssigneeId, c.toAssigneeName)}`)
+    parts.push(`${tr('负责人', 'Assignee')} ${personLabel(c.fromAssigneeId, c.fromAssigneeName)} → ${personLabel(c.toAssigneeId, c.toAssigneeName)}`)
   }
-  if (groupChanged(c)) parts.push(`负责组 ${c.fromGroup || '无'} → ${c.toGroup || '无'}`)
-  return parts.join('；')
+  if (groupChanged(c)) parts.push(`${tr('负责组', 'Group')} ${c.fromGroup || tr('无', 'none')} → ${c.toGroup || tr('无', 'none')}`)
+  return parts.join(tr('；', '; '))
 }
 
 /** 时间线 metadata：六个字段总是齐全，前端据此判断这是一条转派记录 */

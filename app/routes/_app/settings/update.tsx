@@ -3,6 +3,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { fetchReleaseStatus } from "@/features/settings/update/api"
+import { UpdateHistory } from "@/features/settings/update/update-history"
 import { UpdateSettings } from "@/features/settings/update/update-settings"
 
 export const Route = createFileRoute("/_app/settings/update")({
@@ -15,8 +16,9 @@ export const Route = createFileRoute("/_app/settings/update")({
 function UpdatePage() {
   const release = Route.useLoaderData()
   return (
-    <section aria-label="Online update">
+    <section aria-label="Online update" className="flex flex-col gap-4">
       <UpdateSettings initialData={release} />
+      {release.forbidden ? null : <UpdateHistory />}
     </section>
   )
 }

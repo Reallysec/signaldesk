@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
+import { tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import type { TicketPriority } from '@prisma/client'
@@ -936,7 +937,10 @@ export async function rematchSlaOnPriorityChange(
         data: {
           ticketId: ticket.id,
           action: 'SLA_UPDATED',
-          description: `优先级变为 ${ticket.priority}，SLA 规则改为「${rule.name}」，截止时间按工单创建时间重新计算`,
+          description: tr(
+            `优先级变为 ${ticket.priority}，SLA 规则改为「${rule.name}」，截止时间按工单创建时间重新计算`,
+            `Priority is now ${ticket.priority}. SLA rule changed to "${rule.name}"; due times recalculated from when the ticket was created.`
+          ),
           performedById: actor.performedById ?? null,
           performedByName: actor.performedByName ?? null,
           isAutomatic: actor.isAutomatic ?? false,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   describeOwnershipChange,
   groupChanged,
@@ -47,5 +47,15 @@ describe('转派时间线口径（ownership-change）', () => {
       fromGroup: null,
       toGroup: 'L1',
     })
+  })
+})
+
+describe('英文实例（DEFAULT_LOCALE=en）', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  it('转派描述用英文', () => {
+    vi.stubEnv('DEFAULT_LOCALE', 'en')
+    expect(describeOwnershipChange({ ...base, fromAssigneeId: null, fromAssigneeName: null, toGroup: 'L2' })).toBe(
+      'Assignee Unassigned → 李四; Group L1 → L2'
+    )
   })
 })

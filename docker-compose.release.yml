@@ -48,7 +48,7 @@ services:
     # 停机时先停接新请求、再等在途任务收尾（server/index.ts），默认 10 秒不够
     stop_grace_period: 20s
     # 在线更新的核心:镜像 tag 由 rst-update.sh 在 .env 里切换。
-    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}:${APP_IMAGE_TAG:-1.4.2}
+    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}:${APP_IMAGE_TAG:-1.4.3}
     restart: unless-stopped
     # 主机指纹(SEC-FP-1):2026-09-15 起容器 MAC(本地管理地址)不再进指纹,容器指纹由
     # ./data/license/license.json 里的 install secret 承载 —— 所以 ./data 必须是持久卷,
@@ -115,7 +115,7 @@ services:
   # 一键安装只重建 app(--no-deps app);updater 换新版只在重跑 install.sh 时发生。why 不跟 APP_IMAGE_TAG:
   # 回滚到 1.2.4 及以前后,完整 docker compose up 会去找不存在的 1.2.4-updater 镜像,离线主机直接中止。
   updater:
-    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}-updater:${UPDATER_IMAGE_TAG:-1.4.2}
+    image: ${IMAGE_REPO:-ghcr.io/reallysec/signaldesk}-updater:${UPDATER_IMAGE_TAG:-1.4.3}
     restart: unless-stopped
     # 不用 env_file:.env 里的数据库 / JWT 等密钥与它无关,只给它需要的几项
     environment:

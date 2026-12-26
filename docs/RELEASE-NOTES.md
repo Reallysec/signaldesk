@@ -11,6 +11,46 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.3 — 2026-12-27
+
+Fixes installation on hosts without internet access, where the app could not start.
+
+### Before you upgrade
+
+- There is no database migration. To go back to 1.4.2, set
+  `APP_IMAGE_TAG=1.4.2` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### Fixes
+
+- The app now starts on a host with no internet access. The image was missing
+  the component that applies database migrations, so the app downloaded it from
+  `binaries.prisma.sh` at start-up and stopped when it could not. Versions
+  1.3.2 to 1.4.2 are confirmed to be affected. On an air-gapped host, use the
+  1.4.3 bundle or later.
+- Hosts with internet access no longer download that component when a new app
+  container starts, so upgrades do not depend on that site.
+
+<!-- zh -->
+
+修复无法连接互联网的主机上应用启动失败、装不上的问题。
+
+### 升级前请注意
+
+- 本次没有数据库迁移。要退回 1.4.2，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.2`，
+  再执行 `docker compose up -d --no-deps app`。
+- **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。
+
+### 修复
+
+- 没有互联网的主机现在可以正常启动。此前镜像里缺少执行数据库迁移的组件，启动时要从
+  `binaries.prisma.sh` 下载，下载不到应用就会退出。已确认 1.3.2 至 1.4.2 受影响。
+  断网主机请使用 1.4.3 或更新的交付包。
+- 能联网的主机，新建应用容器时也不再下载这个组件，升级不再依赖该站点。
+
+---
+
 ## 1.4.2 — 2026-12-26
 
 New installations can choose their language and time zone, and the interface now shows times in the time zone the instance is set to.

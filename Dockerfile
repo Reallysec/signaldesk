@@ -37,6 +37,12 @@ RUN npm run build:client \
 FROM node:24-bookworm-slim AS prod-deps
 WORKDIR /app
 
+# 没有 openssl，Prisma 会按 1.1.x 下载迁移引擎，而运行镜像是 3.0.x：
+# 启动时就得联网补下载，断网主机迁移失败、起不来。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json .npmrc* ./
 COPY prisma ./prisma/
 RUN --mount=type=cache,id=npm-prod,target=/root/.npm \

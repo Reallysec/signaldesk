@@ -1994,7 +1994,6 @@ const en: Record<string, string> = {
   'compare.base': 'Tickets, alerts, SLA, knowledge base, notifications and the rest of the core',
   'compare.users': 'Active users',
   'compare.unlimited': 'Unlimited',
-  'compare.asLicensed': 'As licensed',
   'compare.current': 'Current',
   'compare.trialing': 'Trial',
   'compare.included': 'Included',

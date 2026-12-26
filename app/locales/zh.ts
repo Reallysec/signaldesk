@@ -1955,7 +1955,6 @@ const zh: Record<string, string> = {
   'compare.base': '工单、告警、SLA、知识库、通知等核心能力',
   'compare.users': '可启用账号',
   'compare.unlimited': '不限',
-  'compare.asLicensed': '按许可证约定',
   'compare.current': '当前',
   'compare.trialing': '试用中',
   'compare.included': '包含',

@@ -79,7 +79,7 @@ export function EditionCompare({ edition }: { edition: LicenseEdition | null | u
       id: "users",
       icon: UsersIcon,
       label: t("compare.users"),
-      cells: { COMMUNITY: t("compare.unlimited"), ENTERPRISE: t("compare.asLicensed") },
+      cells: { COMMUNITY: t("compare.unlimited"), ENTERPRISE: t("compare.unlimited") },
     },
     { id: "triage", icon: BotIcon, label: f("ai_triage"), cells: ent },
     { id: "guardrail", icon: ShieldCheckIcon, label: f("ai_guardrail"), cells: ent },

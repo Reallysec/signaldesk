@@ -113,7 +113,7 @@ Enterprise adds the layer for automation and scale: **skill-matched and customer
 | | Community | Enterprise |
 |---|:---:|:---:|
 | Everything under [Features](#features) | ✅ | ✅ |
-| Staff users (customer portal users are free) | unlimited | as licensed |
+| Staff users (customer portal users are free) | unlimited | unlimited |
 | **Skill-matched and customer-owner assignment** with load scoring | — | ✅ |
 | **Automation rule engine** (7 trigger types) | — | ✅ |
 | AI output length cap and sensitive-word masking (configured through the API) | ✅ | ✅ |
@@ -127,7 +127,7 @@ Enterprise adds the layer for automation and scale: **skill-matched and customer
 | High availability: live updates across instances | — | ✅ |
 | Support | community, optional [Technical Support](EDITIONS.md#technical-support) | priority, as agreed in your order |
 
-Assignment scoring and rule evaluation ship as encrypted modules; decryption keys are issued per host by the licence server. A 14-day trial unlocks every Enterprise feature: [console.reallysec.com](https://console.reallysec.com).
+Assignment scoring and rule evaluation ship as encrypted modules; decryption keys are issued per host by the licence server. A 14-day trial unlocks every Enterprise feature: [request a trial](https://reallysec.com/en/trial).
 
 </details>
 
@@ -164,7 +164,7 @@ Assignment scoring and rule evaluation ship as encrypted modules; decryption key
 SignalDesk is open core:
 
 - **Community Edition** is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only): free, no licence key, no user limit, including commercial use. It runs as a single instance; running several instances for high availability is an Enterprise feature. Features that are already open source stay open source; see the [commitment](EDITIONS.md#open-source-commitment).
-- **Enterprise Edition** adds the commercial features listed in [EDITIONS.md](EDITIONS.md) under the [commercial license](LICENSE-COMMERCIAL.md), which also lets you use the core for your own internal operations without the AGPL's obligations (no SaaS offering beyond what a multi-tenant licence allows, no redistribution). Activated online or with an offline licence. Trials and licences: [console.reallysec.com](https://console.reallysec.com).
+- **Enterprise Edition** adds the commercial features listed in [EDITIONS.md](EDITIONS.md) under the [commercial license](LICENSE-COMMERCIAL.md), which also lets you use the core for your own internal operations without the AGPL's obligations (no SaaS offering beyond what a multi-tenant licence allows, no redistribution). Activated online or with an offline licence. [Request a trial](https://reallysec.com/en/trial), or manage your licences at [console.reallysec.com](https://console.reallysec.com).
 
 "SignalDesk", "RST", "Reallysec", "斯普朗克" and the product logos are trademarks of Reallysec and are not licensed under either license; see [TRADEMARKS.md](TRADEMARKS.md). Copyright and third-party notices: [NOTICE](NOTICE), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

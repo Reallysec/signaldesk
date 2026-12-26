@@ -113,7 +113,7 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 | | 社区版 | 企业版 |
 |---|:---:|:---:|
 | [功能](#功能)一节的全部内容 | ✅ | ✅ |
-| 内部账号（服务门户客户账号免费） | 不限 | 按许可证约定 |
+| 内部账号（服务门户客户账号免费） | 不限 | 不限 |
 | **技能匹配与客户归属分派**，按负载打分 | — | ✅ |
 | **自动化规则引擎**（7 种触发器） | — | ✅ |
 | AI 输出长度上限与敏感词打码（经 API 配置） | ✅ | ✅ |
@@ -127,7 +127,7 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 | 多实例高可用：跨实例实时推送 | — | ✅ |
 | 支持 | 社区，可另购[技术支持](EDITIONS.zh-CN.md#技术支持) | 优先支持，以订单约定为准 |
 
-分派打分与规则求值以加密模块交付，解密钥匙由许可服务器按主机签发。可申请 14 天试用，试用期内企业版全部功能可用：[console.reallysec.com](https://console.reallysec.com)。
+分派打分与规则求值以加密模块交付，解密钥匙由许可服务器按主机签发。可[申请 14 天试用](https://reallysec.com/trial)，试用期内企业版全部功能可用。
 
 </details>
 
@@ -164,7 +164,7 @@ HTTPS、反向代理、升级、备份与全部 `.env` 项：[文档](https://re
 SignalDesk 采用开放核心（open core）模式：
 
 - **社区版**：依据 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0-only）开源，免费，无需许可证，账号数不限，可用于商业用途。以单实例运行；多实例高可用是企业版功能。已开源的功能不会移到企业版，见[开源承诺](EDITIONS.zh-CN.md#开源承诺)。
-- **企业版**：在社区版之上提供 [EDITIONS.zh-CN.md](EDITIONS.zh-CN.md) 所列的商业功能，适用[《商业许可协议》](LICENSE-COMMERCIAL.md)；商业许可同时允许您在自己的内部业务运营中使用核心，不承担 AGPL 义务（除多租户许可证允许的托管服务外，不得以 SaaS 形式向第三方提供，不得再分发）。在线激活或使用离线许可证。试用与购买：[console.reallysec.com](https://console.reallysec.com)。
+- **企业版**：在社区版之上提供 [EDITIONS.zh-CN.md](EDITIONS.zh-CN.md) 所列的商业功能，适用[《商业许可协议》](LICENSE-COMMERCIAL.md)；商业许可同时允许您在自己的内部业务运营中使用核心，不承担 AGPL 义务（除多租户许可证允许的托管服务外，不得以 SaaS 形式向第三方提供，不得再分发）。在线激活或使用离线许可证。[申请试用](https://reallysec.com/trial)，或在 [console.reallysec.com](https://console.reallysec.com) 管理许可证。
 
 「SignalDesk」「RST」「Reallysec」「斯普朗克」及产品标志是斯普朗克的商标，不在上述任何许可的授权范围内，见 [TRADEMARKS.md](TRADEMARKS.md)。版权与第三方声明见 [NOTICE](NOTICE)、[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 

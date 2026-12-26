@@ -18,9 +18,15 @@ New installations can choose their language and time zone, and the interface now
 ### Before you upgrade
 
 - **If you set `DEFAULT_TIMEZONE` in `.env`, times in the interface change to that time zone.**
-  Until now the interface always showed Asia/Shanghai time, while emails and
-  SLA calculations already used your setting. Stored times are not changed. If
-  you never set it, nothing changes.
+  Until now the interface always showed Asia/Shanghai time, while emails
+  already used your setting. Stored times are not changed. If you never set it,
+  nothing changes.
+- **If you set it to a zone other than Asia/Shanghai, check the time zones saved
+  in your rules after upgrading.** SLA rules, recurring tickets, maintenance
+  windows, on-call schedules and scheduled reports each run in their own saved
+  time zone. Earlier versions prefilled Asia/Shanghai in those forms, and the
+  built-in P3 and P4 SLA rules always used it. The upgrade does not change saved
+  time zones, so deadlines and run times can be hours off until you correct them.
 - There is no database migration. To go back to 1.4.1, set
   `APP_IMAGE_TAG=1.4.1` in `.env` and run `docker compose up -d --no-deps app`.
 - **Still on 1.2.x:** online update will not offer this version. Re-run
@@ -54,7 +60,10 @@ New installations can choose their language and time zone, and the interface now
 ### 升级前请注意
 
 - **如果 `.env` 里设了 `DEFAULT_TIMEZONE`，升级后界面时间会改按该时区显示。**
-  此前界面固定显示上海时间，而邮件和 SLA 计算已经按这项设置走。已保存的时间不变。没有设过的实例不受影响。
+  此前界面固定显示上海时间，而邮件已经按这项设置走。已保存的时间不变。没有设过的实例不受影响。
+- **设成上海以外时区的，升级后请检查各处规则里保存的时区。**
+  SLA 规则、周期工单、维护窗口、值班表和定时报表都按各自保存的时区运行。旧版本在这些表单里默认填上海时区，
+  内置的 P3、P4 SLA 规则也固定用它。升级不会改动已保存的时区，不改正的话，截止时间和执行时间可能相差几小时。
 - 本次没有数据库迁移。要退回 1.4.1，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.1`，
   再执行 `docker compose up -d --no-deps app`。
 - **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。

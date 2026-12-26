@@ -12,7 +12,7 @@ run. Upgrading means importing a license, not migrating data or swapping images.
 | | **Community** | **Enterprise** |
 |---|:---:|:---:|
 | Price | Free | Quote |
-| Active staff users | Unlimited | As set out in your license |
+| Active staff users | Unlimited | Unlimited |
 | Tickets & alerts | Unlimited | Unlimited |
 | License | [AGPL-3.0](./LICENSE) | [Commercial](./LICENSE-COMMERCIAL.md) |
 | Support | Community, with optional [Technical Support](#technical-support) | Priority, as agreed in your order |
@@ -178,9 +178,9 @@ If you want open-source code only, build from the public source; you get the sam
 features as the official image without a license.
 
 **Is there a user cap?**
-Community Edition has no limit on users, tickets, alerts, or notification
-channels. For Enterprise, the number of users is set out in your license and
-order; tickets, alerts, and channels are not limited.
+No. Neither edition limits users, tickets, alerts, or notification channels.
+An Enterprise license is for one organization; multi-tenant licenses for managed
+service providers are quoted by the number of customer tenants.
 
 **What does ◐ mean?**
 On the roadmap, not shipped yet. We mark these explicitly rather than listing
@@ -215,9 +215,9 @@ attachments on S3 / MinIO.
 Yes. One license covers every node and environment your organization runs:
 the high-availability nodes of production, and test, staging and
 disaster-recovery deployments as well. There is no node limit. The license
-stays limited to your own organization and to the number of users in your
-order. Offline activation binds to a host, so each offline host gets its own
-activation file, issued under the same license at no extra charge.
+stays limited to your own organization. Offline activation binds to a host, so
+each offline host gets its own activation file, issued under the same license at
+no extra charge.
 
 **How do I hear about new versions and security fixes?**
 On the [GitHub repository](https://github.com/reallysec/signaldesk), choose

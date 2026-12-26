@@ -495,6 +495,7 @@ docker compose logs --since 1h app      # 最近一小时
    bash rst-update.sh --rollback   # 手动回滚到上一个版本
    bash rst-update.sh --recover    # 安装被中断（宿主重启等）后收尾：健康则补记，不健康且无新迁移则回到原版本
    ```
+   **1.2.x 在线更新最多只能到 1.3.1**：之后的版本换了签名密钥，1.2.x 不认识，须重跑安装脚本（方式 2）。
    升级前会等每日备份跑完并暂停 `pg-backup`，结束后恢复。1.1.x 的 `rst-update.sh` 没有这些保护，升级到 1.2.0 须重跑安装脚本（方式 2）。
    从 1.2.2 起 `rst-update.sh` 只重启 app，不碰 PostgreSQL 与 Redis；交付包里更新的 postgres / redis 镜像要等重跑安装脚本
    或手动执行 `docker compose up -d` 才会生效。

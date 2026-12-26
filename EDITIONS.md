@@ -212,12 +212,12 @@ Enterprise high availability. Any multi-instance deployment also needs
 attachments on S3 / MinIO.
 
 **Does one Enterprise license cover several instances?**
-Yes. One license covers every node and environment your organization runs:
-the high-availability nodes of production, and test, staging and
-disaster-recovery deployments as well. There is no node limit. The license
-stays limited to your own organization. Offline activation binds to a host, so
-each offline host gets its own activation file, issued under the same license at
-no extra charge.
+A license covers one node, the host that runs the application, unless your order
+states more. High-availability nodes and separate test, staging or
+disaster-recovery hosts each count as a node; to add nodes, contact
+[sales](https://reallysec.com/en/contact). The license stays limited to your own
+organization. Offline activation binds to a host, so each licensed offline host
+gets its own activation file, issued under the same license.
 
 **How do I hear about new versions and security fixes?**
 On the [GitHub repository](https://github.com/reallysec/signaldesk), choose

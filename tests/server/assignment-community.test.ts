@@ -43,7 +43,7 @@ vi.mock('../../server/services/license', () => ({
   hasFeature: () => lic.licensed,
 }))
 
-const { matchRule, selectBasicCandidate, isPremiumStrategy } = await import(
+const { matchRule, selectBasicCandidate, isPremiumStrategy, skillNames, parseSkillInput } = await import(
   '../../server/services/assignment-basic'
 )
 const { autoAssignTicket } = await import('../../server/services/assignment')
@@ -175,6 +175,40 @@ describe('客户归属（已授权）', () => {
   })
 
   afterAll(() => {
+    lic.core = null
+  })
+})
+
+describe('技能匹配（已授权）', () => {
+  it('技能名统一成去重的字符串，兼容旧的对象写法', () => {
+    expect(skillNames([' Forensics ', 'forensics', { name: 'edr' }, { skill: 'aws', weight: 3 }, '', null, 3])).toEqual([
+      'Forensics', 'edr', 'aws',
+    ])
+    expect(skillNames('forensics')).toEqual([])
+    expect(parseSkillInput('incident response, malware，钓鱼、 ,')).toEqual([
+      'incident response', 'malware', '钓鱼',
+    ])
+  })
+
+  it('交给密封核的技能要求与人员技能都是字符串（核按字符串比较，对象永远匹配不上）', async () => {
+    vi.clearAllMocks()
+    const selectCandidate = vi.fn((..._args: unknown[]) => ({ id: 'u2', name: 'U2' }))
+    lic.core = { selectCandidate }
+    db.ticket.findFirst.mockResolvedValue({
+      id: 't1', ticketNumber: 'TKT-1', priority: 'HIGH', category: null, source: 'MANUAL',
+      tags: [], customerId: null, customerName: null, assigneeId: null,
+    })
+    db.assignmentRule.findMany.mockResolvedValue([
+      rule({ strategy: 'SKILL_MATCH', skillRequirements: [{ skill: 'forensics', weight: 3 }] }),
+    ])
+    db.user.findMany.mockResolvedValue([
+      { id: 'u1', name: 'U1', maxWip: 10, lastAssignedAt: null, skills: [], workSchedule: null },
+      { id: 'u2', name: 'U2', maxWip: 10, lastAssignedAt: null, skills: [{ name: 'forensics', level: 'expert' }], workSchedule: null },
+    ])
+    await autoAssignTicket('t1', 'tenant')
+    const [strategy, required, , candidates] = selectCandidate.mock.calls[0]
+    expect([strategy, required]).toEqual(['SKILL_MATCH', ['forensics']])
+    expect((candidates as { skills: string[] }[]).map((c) => c.skills)).toEqual([[], ['forensics']])
     lic.core = null
   })
 })

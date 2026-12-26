@@ -20,7 +20,7 @@ import { serverTimezone, tr } from '../lib/locale'
 import { prisma } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { loadSealedModule } from './license'
-import { isPremiumStrategy, matchRule, selectBasicCandidate } from './assignment-basic'
+import { isPremiumStrategy, matchRule, selectBasicCandidate, skillNames } from './assignment-basic'
 import { describeOwnershipChange, ownershipMetadata, type OwnershipChange } from './ownership-change'
 import { isWithinBusinessHours } from './sla'
 import {
@@ -307,6 +307,7 @@ export async function autoAssignTicket(
   )
   const candidates: Candidate[] = pool.map(({ workSchedule: _ws, ...u }) => ({
     ...u,
+    skills: skillNames(u.skills),
     currentWip: wipByUser.get(u.id) ?? 0,
   }))
 
@@ -314,7 +315,7 @@ export async function autoAssignTicket(
   const candidate = core && isPremiumStrategy(matchedRule.strategy)
     ? core.selectCandidate(
         matchedRule.strategy,
-        matchedRule.skillRequirements,
+        skillNames(matchedRule.skillRequirements),
         matchedRule.respectMaxWip,
         candidates
       )

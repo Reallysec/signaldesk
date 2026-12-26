@@ -13,7 +13,7 @@ import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
 import { useLanguage } from "@/context/language-provider"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -29,7 +29,7 @@ import { useUserGroups } from "@/features/team/api"
 import { EditorSheet } from "@/features/settings/components/settings-dialogs"
 import { EditionBadge, openUpgrade, useFeatureLicensed } from "@/features/shared/edition-badge"
 
-import { isPremiumStrategy } from "../../../../server/services/assignment-basic"
+import { isPremiumStrategy, parseSkillInput } from "../../../../server/services/assignment-basic"
 
 import {
   ASSIGNMENT_STRATEGIES,
@@ -63,6 +63,7 @@ export function AssignmentRuleSheet({
   const [priority, setPriority] = useState("0")
   const [strategy, setStrategy] = useState<AssignmentStrategy>("LEAST_LOADED")
   const [targetGroup, setTargetGroup] = useState("")
+  const [skills, setSkills] = useState("")
   const [conditions, setConditions] = useState<ConditionDraft[]>([])
   const [respectMaxWip, setRespectMaxWip] = useState(true)
   const [onlyAvailableUsers, setOnlyAvailableUsers] = useState(false)
@@ -79,6 +80,7 @@ export function AssignmentRuleSheet({
     setPriority(String(source?.priority ?? 0))
     setStrategy(source?.strategy ?? "LEAST_LOADED")
     setTargetGroup(source?.targetGroup ?? "")
+    setSkills((source?.skillRequirements ?? []).join(", "))
     setConditions(
       (source?.conditions ?? []).map((c) => ({
         // 后端 field 是自由字符串，不在四选一里的按第一项兜住，避免 Select 空白
@@ -101,6 +103,10 @@ export function AssignmentRuleSheet({
   const rules = {
     "ar-name": () => (name.trim() ? undefined : t("validation.nameRequired")),
     "ar-target": () => (targetGroup.trim() ? undefined : t("validation.targetGroupRequired")),
+    "ar-skills": () =>
+      strategy === "SKILL_MATCH" && parseSkillInput(skills).length === 0
+        ? t("assignment.skillsRequired")
+        : undefined,
     "ar-conditions": () =>
       conditions.some((c) => !c.value.trim())
         ? t("assignment.conditionValueRequired")
@@ -118,6 +124,8 @@ export function AssignmentRuleSheet({
         priority: Number(priority) || 0,
         strategy,
         targetGroup: targetGroup.trim(),
+        // 换成别的策略时不动已存的技能，改回来不用重填
+        ...(strategy === "SKILL_MATCH" ? { skillRequirements: parseSkillInput(skills) } : {}),
         conditions: conditions.map((c) => ({ ...c, value: c.value.trim() })),
         respectMaxWip,
         onlyAvailableUsers,
@@ -187,6 +195,7 @@ export function AssignmentRuleSheet({
                 return
               }
               setStrategy(next as AssignmentStrategy)
+              clearError("ar-skills")
             }}
           >
             <SelectTrigger id="ar-strategy">
@@ -256,6 +265,24 @@ export function AssignmentRuleSheet({
         )}
         <FieldError>{errors["ar-target"]}</FieldError>
       </Field>
+
+      {strategy === "SKILL_MATCH" ? (
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="ar-skills">{t("assignment.skills")}</FieldLabel>
+          <Input
+            id="ar-skills"
+            value={skills}
+            placeholder="forensics, malware"
+            aria-invalid={Boolean(errors["ar-skills"])}
+            onChange={(e) => {
+              setSkills(e.target.value)
+              clearError("ar-skills")
+            }}
+          />
+          <FieldDescription>{t("assignment.skillsHint")}</FieldDescription>
+          <FieldError>{errors["ar-skills"]}</FieldError>
+        </Field>
+      ) : null}
 
       <ConditionBuilder
         conditions={conditions}

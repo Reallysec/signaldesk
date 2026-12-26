@@ -9,6 +9,7 @@ import { prisma } from '../lib/prisma'
 import { pageQuery, limitQuery } from '../lib/pagination'
 import { auth, type AuthUser, requireRoles } from '../middleware/auth'
 import { countOpenTicketsByAssignee } from '../services/assignment'
+import { skillNames } from '../services/assignment-basic'
 import { getSlaComplianceRates } from '../services/user-metrics'
 import { getWorkload, DEFAULT_WORKLOAD_DAYS, MAX_WORKLOAD_DAYS } from '../services/workload'
 import { assertCanManageRole } from '../services/roles'
@@ -28,6 +29,8 @@ userRoutes.use('*', auth())
 
 // ========== Schemas ==========
 
+const skillsSchema = z.array(z.string().trim().min(1).max(50)).max(50).transform(skillNames)
+
 const createUserSchema = z.object({
   username: z.string().min(2).max(50),
   email: z.string().email(),
@@ -36,6 +39,7 @@ const createUserSchema = z.object({
   role: z.enum(['L1_ANALYST', 'L2_ANALYST', 'L3_EXPERT', 'SOC_MANAGER', 'OPS_ADMIN', 'CUSTOMER_USER']),
   phone: z.string().optional(),
   assignmentGroups: z.array(z.string()).optional(),
+  skills: skillsSchema.optional(),
 })
 
 // 邮件邀请：同 createUserSchema 去掉 password，密码由受邀人点链接自己设
@@ -47,6 +51,8 @@ const updateUserSchema = z.object({
   role: z.enum(['L1_ANALYST', 'L2_ANALYST', 'L3_EXPERT', 'SOC_MANAGER', 'OPS_ADMIN', 'CUSTOMER_USER']).optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED']).optional(),
   assignmentGroups: z.array(z.string()).optional(),
+  // 「技能匹配」分派规则按它选人
+  skills: skillsSchema.optional(),
   // 上限不能只写 min(1)：2^40 是合法的 JS 安全整数，能过 zod，却撑爆
   // Postgres 的 int4（≤ 2147483647），最终以 500 冒出来。1000 已远超任何
   // 真实排班上限，取它做业务侧的硬边界，越界返回 400 而不是 500。
@@ -146,6 +152,7 @@ userRoutes.get('/', async (c) => {
         role: true,
         status: true,
         assignmentGroups: true,
+        skills: true,
         maxWip: true,
         availableForAssignment: true,
         totalTicketsHandled: true,
@@ -171,6 +178,7 @@ userRoutes.get('/', async (c) => {
   ])
   const itemsWithWip = items.map((u) => ({
     ...u,
+    skills: skillNames(u.skills),
     currentWip: wipByUser.get(u.id) ?? 0,
     slaComplianceRate: rateByUser.get(u.id) ?? null,
   }))
@@ -260,6 +268,7 @@ userRoutes.get('/:id', async (c) => {
     success: true,
     data: {
       ...user,
+      skills: skillNames(user.skills),
       currentWip: wipByUser.get(user.id) ?? 0,
       slaComplianceRate: rateByUser.get(user.id) ?? null,
     },
@@ -302,6 +311,7 @@ userRoutes.post('/', requireRoles('SOC_MANAGER', 'OPS_ADMIN'), async (c) => {
       role: body.role,
       phone: body.phone,
       assignmentGroups: body.assignmentGroups || [],
+      skills: body.skills ?? [],
     },
     select: {
       id: true,
@@ -370,6 +380,7 @@ userRoutes.post('/invite', requireRoles('SOC_MANAGER', 'OPS_ADMIN'), async (c) =
       role: body.role,
       phone: body.phone,
       assignmentGroups: body.assignmentGroups || [],
+      skills: body.skills ?? [],
       passwordResetToken: hashResetToken(token),
       passwordResetExpiresAt: expiresAt,
     },
@@ -420,6 +431,8 @@ userRoutes.patch('/:id', requireRoles('SOC_MANAGER', 'OPS_ADMIN'), async (c) => 
   }
   assertCanManageRole(actor.role, existing.role)
   if (body.role !== undefined) assertCanManageRole(actor.role, body.role)
+  // 表单每次都带 skills；技能名没变就不写，免得把旧的 { name, level } 对象冲成字符串、还记一条没人做过的改动
+  if (body.skills && JSON.stringify(body.skills) === JSON.stringify(skillNames(existing.skills))) delete body.skills
 
   const user = await prisma.user.update({
     where: { id },

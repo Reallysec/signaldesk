@@ -16,6 +16,26 @@ export function isPremiumStrategy(strategy: string): boolean {
   return (PREMIUM_STRATEGIES as readonly string[]).includes(strategy)
 }
 
+/**
+ * 技能名列表：去空白、去空项、按不分大小写去重。规则的 skillRequirements 与 User.skills 都是 JSON 列，
+ * 旧数据里有 { name } / { skill } 对象，而密封核按字符串比较，不先统一成字符串就永远匹配不上。
+ */
+export function skillNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Map<string, string>()
+  for (const item of value) {
+    const raw = typeof item === 'string' ? item : (item?.name ?? item?.skill)
+    const name = typeof raw === 'string' ? raw.trim() : ''
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name)
+  }
+  return [...seen.values()]
+}
+
+/** 输入框文本 → 技能名列表。只按逗号切：技能名可以带空格（incident response） */
+export function parseSkillInput(text: string): string[] {
+  return skillNames(text.split(/[,，、]/))
+}
+
 export interface AssignCandidate {
   id: string
   name: string

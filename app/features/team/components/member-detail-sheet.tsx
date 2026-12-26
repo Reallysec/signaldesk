@@ -7,7 +7,7 @@
  * border-t`, destructive left with `me-auto`, primary right — so View details
  * ends the same way on every page.
  *
- * 行跟着后端字段：角色、状态、分组、用户名、登录方式、双因素、在手 / 上限、
+ * 行跟着后端字段：角色、状态、分组、技能、用户名、登录方式、双因素、在手 / 上限、
  * SLA 达标率、累计处理、最后登录、ID。席位与 provisioning 没有对应，不放。
  */
 
@@ -163,6 +163,13 @@ export function MemberDetailSheet({
                   <DetailRow label={t("users.tabGroups")}>
                     {member.assignmentGroups.length ? (
                       <TeamTags teams={member.assignmentGroups} />
+                    ) : (
+                      <span className="text-muted-foreground">{t("common.none")}</span>
+                    )}
+                  </DetailRow>
+                  <DetailRow label={t("team.skills")}>
+                    {member.skills.length ? (
+                      <TeamTags teams={member.skills} />
                     ) : (
                       <span className="text-muted-foreground">{t("common.none")}</span>
                     )}

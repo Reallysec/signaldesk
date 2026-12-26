@@ -1656,6 +1656,10 @@ const en: Record<string, string> = {
   'assignment.strategyRoundRobin': 'Round Robin',
   'assignment.strategyCustomerOwner': 'Customer Owner',
   'assignment.strategyManual': 'Manual',
+  'assignment.skills': 'Required skills',
+  'assignment.skillsHint':
+    'Comma separated. Only group members with every skill are picked; if nobody qualifies, the ticket stays unassigned.',
+  'assignment.skillsRequired': 'Enter at least one skill',
   'assignment.targetGroup': 'Target Group',
   'assignment.targetGroupPlaceholder': 'e.g. SOC-L1',
   'assignment.conditions': 'Conditions',
@@ -2469,7 +2473,7 @@ const en: Record<string, string> = {
   'userGroup.manager': 'Manager {0}',
   'userGroup.skills': 'Skill profile',
   'userGroup.skillsHint':
-    'Comma separated; descriptive only, not used for matching.',
+    'Comma separated; descriptive only. Skill matching uses the skills on each member.',
   'userGroup.responsibleCustomers': 'Responsible customers',
   'userGroup.responsibleCustomersHint':
     'Comma separated customer names or IDs. The customer-owner assignment strategy routes their tickets to this group.',
@@ -2773,6 +2777,8 @@ const en: Record<string, string> = {
   'team.tempPassword': 'Temporary password for {0}: {1}. Hand it over and ask them to change it on first sign-in.',
   'team.profileTitle': 'Member profile',
   'team.profileDesc': 'Role, groups and sign-in method.',
+  'team.skills': 'Skills',
+  'team.skillsHint': 'Comma separated. Used by Skill Match assignment rules (Enterprise).',
   'team.assignable': 'Assignable',
   'team.totalHandled': 'Tickets handled',
   'team.memberId': 'Member ID',

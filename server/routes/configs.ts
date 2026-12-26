@@ -25,7 +25,7 @@ import { decryptSecret, encryptSecret, isEncrypted } from '../lib/secret-box'
 import { TG_TOKEN_RE, TOPIC_ISSUE, telegramConfigSchema, telegramWebhookUrl } from '../services/soc/telegram/config'
 import { resolveAiEndpoint } from '../services/ai'
 import { FEATURES } from '../services/license'
-import { isPremiumStrategy } from '../services/assignment-basic'
+import { isPremiumStrategy, skillNames } from '../services/assignment-basic'
 import { validateSlaBusinessHours, type BusinessHours } from '../services/sla'
 import {
   escalationStepsSchema,
@@ -761,6 +761,8 @@ const assignmentRuleCreateSchema = z.object({
   strategy: z.enum(['LEAST_LOADED', 'SKILL_MATCH', 'ROUND_ROBIN', 'CUSTOMER_OWNER', 'MANUAL']),
   targetGroup: z.string().min(1),
   fallbackGroups: z.array(z.string()).default([]),
+  /** 只对 SKILL_MATCH 生效：处理人须具备列出的全部技能 */
+  skillRequirements: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
   respectMaxWip: z.boolean().default(true),
   onlyAvailableUsers: z.boolean().default(false),
   isDefault: z.boolean().default(false),
@@ -769,6 +771,13 @@ const assignmentRuleCreateSchema = z.object({
 const assignmentRuleUpdateSchema = partialWithoutDefaults(assignmentRuleCreateSchema).extend({
   isActive: z.boolean().optional(),
 })
+
+/** 没有技能要求的技能匹配等于最低负载，管理员却以为在按技能派，所以不让存 */
+function assertSkillRequirements(strategy: string, skillRequirements: unknown) {
+  if (strategy === 'SKILL_MATCH' && skillNames(skillRequirements).length === 0) {
+    throw new HTTPException(400, { message: '技能匹配规则至少要填一项技能' })
+  }
+}
 
 /** GET /api/configs/assignment-rules - 列表 */
 configRoutes.get('/assignment-rules', async (c) => {
@@ -779,7 +788,10 @@ configRoutes.get('/assignment-rules', async (c) => {
     orderBy: { priority: 'desc' },
   })
 
-  return c.json({ success: true, data: items })
+  return c.json({
+    success: true,
+    data: items.map((r) => ({ ...r, skillRequirements: skillNames(r.skillRequirements) })),
+  })
 })
 
 /** POST /api/configs/assignment-rules - 创建 */
@@ -789,6 +801,7 @@ configRoutes.post('/assignment-rules', async (c) => {
   const body = assignmentRuleCreateSchema.parse(await c.req.json())
   // 规则本身社区版可建;技能匹配 / 客户归属策略属于 auto_assignment
   if (isPremiumStrategy(body.strategy)) assertFeature(c, FEATURES.AUTO_ASSIGNMENT)
+  assertSkillRequirements(body.strategy, body.skillRequirements)
 
   const item = await prisma.assignmentRule.create({
     data: {
@@ -800,6 +813,7 @@ configRoutes.post('/assignment-rules', async (c) => {
       strategy: body.strategy,
       targetGroup: body.targetGroup,
       fallbackGroups: body.fallbackGroups,
+      skillRequirements: skillNames(body.skillRequirements),
       respectMaxWip: body.respectMaxWip,
       onlyAvailableUsers: body.onlyAvailableUsers,
       isDefault: body.isDefault,
@@ -826,16 +840,24 @@ configRoutes.patch('/assignment-rules/:id', async (c) => {
   if (body.strategy && body.strategy !== existing.strategy && isPremiumStrategy(body.strategy)) {
     assertFeature(c, FEATURES.AUTO_ASSIGNMENT)
   }
+  // 只在动到策略或技能时查：1.4.0 及以前存下的空技能规则仍可停用、改名
+  if (body.strategy !== undefined || body.skillRequirements !== undefined) {
+    assertSkillRequirements(
+      body.strategy ?? existing.strategy,
+      body.skillRequirements ?? existing.skillRequirements
+    )
+  }
 
   const item = await prisma.assignmentRule.update({
     where: { id },
     data: {
       ...body,
       conditions: body.conditions ? (body.conditions as any) : undefined,
+      skillRequirements: body.skillRequirements ? skillNames(body.skillRequirements) : undefined,
     },
   })
 
-  return c.json({ success: true, data: item })
+  return c.json({ success: true, data: { ...item, skillRequirements: skillNames(item.skillRequirements) } })
 })
 
 /** DELETE /api/configs/assignment-rules/:id - 软删除 */

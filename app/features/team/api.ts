@@ -40,6 +40,7 @@ export interface TeamUser {
   role: UserRole
   status: UserStatus
   assignmentGroups: string[]
+  skills: string[]
   maxWip: number
   availableForAssignment: boolean
   totalTicketsHandled: number
@@ -194,6 +195,7 @@ export interface CreateUserInput {
   name: string
   role: UserRole
   assignmentGroups?: string[]
+  skills?: string[]
 }
 
 export interface UpdateUserInput {
@@ -201,6 +203,7 @@ export interface UpdateUserInput {
   role?: UserRole
   status?: UserStatus
   assignmentGroups?: string[]
+  skills?: string[]
   maxWip?: number
   availableForAssignment?: boolean
 }

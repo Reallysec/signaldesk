@@ -12,13 +12,13 @@
  * to edit an existing member, omit it to invite a new one.
  *
  * 字段跟着后端走（server/routes/users.ts 的两个 schema）：
- *   新建：姓名、用户名、邮箱、角色、分组、密码。旧页有「新建用户」（填密码）和
+ *   新建：姓名、用户名、邮箱、角色、分组、技能、密码。旧页有「新建用户」（填密码）和
  *   「邀请用户」（后端并没有邀请邮件，它是拿邮箱前缀当用户名、随机生成一个临时
  *   密码去 POST /api/users）两个入口。这里合成一个：密码留空就生成临时密码并在
  *   成功提示里给出来，管理员自己转交，比旧页那个谁也不知道的随机串强。
  *   emailInvite（租户有启用的 EMAIL 渠道）时不收密码：后端建号并发设密码链接，
  *   受邀人自己在 /accept-invite 设。
- *   编辑：姓名、角色、状态、分组。邮箱与用户名后端不让改，只读显示。
+ *   编辑：姓名、角色、状态、分组、技能。邮箱与用户名后端不让改，只读显示。
  *   没有 Job title 与 Access 两个字段：后端没有对应。
  */
 
@@ -58,9 +58,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
+import { Input } from "@/components/ui/input"
 import { useFormErrors } from "@/features/shared/use-form-errors"
 import { SheetCloseButton } from "@/features/shared/sheet-close-button"
 
+import { parseSkillInput } from "../../../../server/services/assignment-basic"
 import type {
   CreateUserInput,
   TeamUser,
@@ -117,6 +119,7 @@ export function InviteMemberSheet({
   const [email, setEmail] = useState("")
   const [role, setRole] = useState("")
   const [groups, setGroups] = useState<string[]>([])
+  const [skills, setSkills] = useState("")
   const [status, setStatus] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -134,6 +137,7 @@ export function InviteMemberSheet({
     setEmail(source.email)
     setRole(source.role)
     setGroups(source.assignmentGroups)
+    setSkills(source.skills.join(", "))
     setStatus(source.status)
     setPassword("")
     setConfirm("")
@@ -192,6 +196,7 @@ export function InviteMemberSheet({
     setEmail("")
     setRole("")
     setGroups([])
+    setSkills("")
     setStatus("")
     setPassword("")
     setConfirm("")
@@ -218,6 +223,7 @@ export function InviteMemberSheet({
           role: role as UserRole,
           status: status as UserStatus,
           assignmentGroups: groups,
+          skills: parseSkillInput(skills),
         })
       } else {
         const generated = emailInvite || password ? null : tempPassword()
@@ -229,6 +235,7 @@ export function InviteMemberSheet({
             password: emailInvite ? "" : password || generated!,
             role: role as UserRole,
             assignmentGroups: groups,
+            skills: parseSkillInput(skills),
           },
           generated
         )
@@ -409,6 +416,17 @@ export function InviteMemberSheet({
                   </Select>
                 </Field>
               </div>
+
+              <Field className="gap-1.5">
+                <FieldLabel htmlFor="invite-skills">{t("team.skills")}</FieldLabel>
+                <Input
+                  id="invite-skills"
+                  value={skills}
+                  placeholder="forensics, malware"
+                  onChange={(event) => setSkills(event.target.value)}
+                />
+                <FieldDescription>{t("team.skillsHint")}</FieldDescription>
+              </Field>
 
               {isEdit ? (
                 <Field className="gap-1.5">

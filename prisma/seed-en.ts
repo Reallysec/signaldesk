@@ -119,7 +119,7 @@ async function main() {
   for (const u of USERS) {
     await prisma.user.upsert({
       where: { tenantId_email: { tenantId: TENANT_ID, email: u.email } },
-      update: { name: u.name, role: u.role as never, assignmentGroups: [...u.groups] },
+      update: { name: u.name, role: u.role as never, assignmentGroups: [...u.groups], skills: [...u.skills] },
       create: {
         tenantId: TENANT_ID,
         username: u.username,
@@ -130,6 +130,7 @@ async function main() {
         permissions: u.role === 'OPS_ADMIN' ? ['*'] : [],
         status: 'ACTIVE',
         assignmentGroups: [...u.groups],
+        skills: [...u.skills],
         avatar: `/avatars/seed/${u.username}.svg`,
       },
     })

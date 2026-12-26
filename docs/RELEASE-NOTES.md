@@ -11,6 +11,52 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.1 — 2026-12-26
+
+Makes Skill Match assignment work: you can now set the skills a rule needs and the skills each member has.
+
+### Before you upgrade
+
+- **If you use Skill Match rules (Enterprise), fill in skills after upgrading.**
+  Earlier versions had nowhere to enter them, so those rules assigned by
+  workload only. Existing rules keep working that way until you add the
+  required skills to the rule and skills to your members.
+- Once a rule has required skills, a ticket nobody qualifies for stays
+  unassigned. Check for unassigned tickets after you turn this on.
+- There is no database migration. To go back to 1.4.0, set
+  `APP_IMAGE_TAG=1.4.0` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### Fixes
+
+- Skill Match rules have a **Required skills** field, and members have a
+  **Skills** field in the invite and edit forms. A ticket goes to a member of
+  the target group who has every required skill; if several qualify, the one
+  with the fewest open tickets gets it. Skill names are not case-sensitive.
+- Creating a Skill Match rule through the API without `skillRequirements` now
+  returns 400. Before, the field was silently ignored.
+- The demo data's assignment rules now match tickets as described.
+
+<!-- zh -->
+
+技能匹配分派可以正常使用：分派规则能填所需技能，成员能填自己的技能。
+
+### 升级前请注意
+
+- **正在使用「技能匹配」规则的（企业版），升级后请补填技能。** 之前的版本没有地方填写，这类规则实际只按负载分派。已有规则会照旧运行，直到您给规则填上所需技能，并给成员填上技能。
+- 规则填了所需技能后，没有人符合的工单会留在未分派。启用后请留意未分派的工单。
+- 这一版没有数据库迁移。回退到 1.4.0：`.env` 设 `APP_IMAGE_TAG=1.4.0` 后执行 `docker compose up -d --no-deps app`。
+- **仍在使用 1.2.x：** 在线更新里看不到这一版。请重跑 `install.sh` 升级，数据和设置都会保留。
+
+### 修复
+
+- 「技能匹配」规则增加「所需技能」，成员的邀请和编辑表单增加「技能」。工单派给目标处理组里具备全部所需技能的成员；多人符合时，派给在手工单最少的一位。技能名不区分大小写。
+- 通过 API 创建「技能匹配」规则时不带 `skillRequirements`，现在返回 400；之前会悄悄忽略这个字段。
+- 演示数据里的分派规则现在能按说明匹配工单。
+
+---
+
 ## 1.4.0 — 2026-12-25
 
 Shows what changes before and after an update, keeps a record of recent updates, and writes ticket history in English on English instances.

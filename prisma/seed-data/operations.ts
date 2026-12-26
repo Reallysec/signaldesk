@@ -339,7 +339,7 @@ export async function seedAssignmentRules(
       strategy: 'SKILL_MATCH' as const,
       targetGroup: 'l3-expert',
       conditions: [{ field: 'priority', operator: 'eq', value: 'P1' }],
-      skillRequirements: [{ skill: 'ir-leadership', level: 'expert', weight: 1.0 }],
+      skillRequirements: ['ir-leadership'],
       isDefault: false,
       isActive: true,
     },
@@ -350,7 +350,7 @@ export async function seedAssignmentRules(
       strategy: 'SKILL_MATCH' as const,
       targetGroup: 'l1-triage',
       conditions: [{ field: 'category', operator: 'eq', value: '钓鱼攻击' }],
-      skillRequirements: [{ skill: 'phishing', level: 'intermediate', weight: 0.8 }],
+      skillRequirements: ['phishing'],
       isActive: true,
     },
     {

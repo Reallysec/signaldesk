@@ -130,6 +130,7 @@ export const ERROR_EN: Record<string, string> = {
   '未配置可用的 AI 模型': 'No AI model is configured',
   'AI 摘要生成失败，请稍后重试': 'Could not generate the AI summary. Try again later.',
   '分派规则不存在': 'Assignment rule not found',
+  '技能匹配规则至少要填一项技能': 'A skill-match rule needs at least one skill',
   'AI 配置不存在': 'AI configuration not found',
   'Azure OpenAI 必须填写资源端点 baseUrl': 'Azure OpenAI requires the resource endpoint baseUrl',
   '问题不存在': 'Problem not found',

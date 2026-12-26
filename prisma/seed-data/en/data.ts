@@ -24,14 +24,14 @@ export const GROUPS = {
 // ============================================================
 
 export const USERS = [
-  { username: 'admin', email: 'admin@northwind.demo', name: 'Dana Whitfield', role: 'OPS_ADMIN', groups: [] },
-  { username: 'm.reyes', email: 'reyes@northwind.demo', name: 'Marisol Reyes', role: 'SOC_MANAGER', groups: [GROUPS.triage] },
-  { username: 'j.okafor', email: 'okafor@northwind.demo', name: 'Jide Okafor (L1)', role: 'L1_ANALYST', groups: [GROUPS.triage] },
-  { username: 'p.novak', email: 'novak@northwind.demo', name: 'Petra Novak (L1)', role: 'L1_ANALYST', groups: [GROUPS.triage] },
-  { username: 's.iyer', email: 'iyer@northwind.demo', name: 'Sanjay Iyer (L2)', role: 'L2_ANALYST', groups: [GROUPS.investigation] },
-  { username: 'e.lindqvist', email: 'lindqvist@northwind.demo', name: 'Elin Lindqvist (L2)', role: 'L2_ANALYST', groups: [GROUPS.investigation, GROUPS.cloudSec] },
-  { username: 'r.castellanos', email: 'castellanos@northwind.demo', name: 'Rafael Castellanos (L3)', role: 'L3_EXPERT', groups: [GROUPS.threatHunting] },
-  { username: 'contoso.contact', email: 'security@contoso-retail.demo', name: 'Alice Brennan (Contoso Retail)', role: 'CUSTOMER_USER', groups: [] },
+  { username: 'admin', email: 'admin@northwind.demo', name: 'Dana Whitfield', role: 'OPS_ADMIN', groups: [], skills: [] },
+  { username: 'm.reyes', email: 'reyes@northwind.demo', name: 'Marisol Reyes', role: 'SOC_MANAGER', groups: [GROUPS.triage], skills: [] },
+  { username: 'j.okafor', email: 'okafor@northwind.demo', name: 'Jide Okafor (L1)', role: 'L1_ANALYST', groups: [GROUPS.triage], skills: ['triage', 'phishing'] },
+  { username: 'p.novak', email: 'novak@northwind.demo', name: 'Petra Novak (L1)', role: 'L1_ANALYST', groups: [GROUPS.triage], skills: ['triage', 'phishing'] },
+  { username: 's.iyer', email: 'iyer@northwind.demo', name: 'Sanjay Iyer (L2)', role: 'L2_ANALYST', groups: [GROUPS.investigation], skills: ['forensics', 'malware', 'network'] },
+  { username: 'e.lindqvist', email: 'lindqvist@northwind.demo', name: 'Elin Lindqvist (L2)', role: 'L2_ANALYST', groups: [GROUPS.investigation, GROUPS.cloudSec], skills: ['aws', 'iam', 'network'] },
+  { username: 'r.castellanos', email: 'castellanos@northwind.demo', name: 'Rafael Castellanos (L3)', role: 'L3_EXPERT', groups: [GROUPS.threatHunting], skills: ['threat-hunting', 'reverse-engineering'] },
+  { username: 'contoso.contact', email: 'security@contoso-retail.demo', name: 'Alice Brennan (Contoso Retail)', role: 'CUSTOMER_USER', groups: [], skills: [] },
 ] as const
 
 export const USER_GROUPS = [
@@ -978,25 +978,25 @@ export const ASSIGNMENT_RULES = [
   {
     name: 'P1 incidents to investigation', priority: 100, strategy: 'SKILL_MATCH', targetGroup: GROUPS.investigation,
     description: 'P1 tickets skip first-line triage and go straight to L2 with skill matching.',
-    conditions: [{ field: 'priority', operator: 'equals', value: 'P1' }],
-    fallbackGroups: [GROUPS.threatHunting], skills: [{ skill: 'forensics', weight: 3 }, { skill: 'network', weight: 2 }],
+    conditions: [{ field: 'priority', operator: 'eq', value: 'P1' }],
+    fallbackGroups: [GROUPS.threatHunting], skills: ['forensics', 'network'],
   },
   {
     name: 'Cloud incidents to cloud security', priority: 90, strategy: 'SKILL_MATCH', targetGroup: GROUPS.cloudSec,
     description: 'Anything categorised as cloud posture or data exposure goes to the cloud security group.',
     conditions: [{ field: 'category', operator: 'in', value: ['Data Exposure', 'Cloud Posture'] }],
-    fallbackGroups: [GROUPS.investigation], skills: [{ skill: 'aws', weight: 3 }, { skill: 'iam', weight: 2 }],
+    fallbackGroups: [GROUPS.investigation], skills: ['aws', 'iam'],
   },
   {
     name: 'Phishing reports to triage, least loaded', priority: 80, strategy: 'LEAST_LOADED', targetGroup: GROUPS.triage,
     description: 'Phishing volume is high and mostly routine, so balance it across first-line rather than matching skills.',
-    conditions: [{ field: 'category', operator: 'equals', value: 'Phishing' }],
+    conditions: [{ field: 'category', operator: 'eq', value: 'Phishing' }],
     fallbackGroups: [], skills: [],
   },
   {
     name: 'Customer submissions to the owning analyst', priority: 70, strategy: 'CUSTOMER_OWNER', targetGroup: GROUPS.triage,
     description: 'Tickets from the customer portal go to the analyst who owns that customer relationship.',
-    conditions: [{ field: 'source', operator: 'equals', value: 'CUSTOMER' }],
+    conditions: [{ field: 'source', operator: 'eq', value: 'CUSTOMER' }],
     fallbackGroups: [GROUPS.triage], skills: [],
   },
   {

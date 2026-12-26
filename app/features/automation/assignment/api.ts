@@ -46,6 +46,7 @@ export interface AssignmentRule {
   strategy: AssignmentStrategy
   targetGroup: string
   fallbackGroups: string[]
+  skillRequirements: string[]
   respectMaxWip: boolean
   onlyAvailableUsers: boolean
   isDefault: boolean
@@ -107,6 +108,7 @@ export interface AssignmentRuleInput {
   conditions?: AssignmentCondition[]
   strategy?: AssignmentStrategy
   targetGroup?: string
+  skillRequirements?: string[]
   respectMaxWip?: boolean
   onlyAvailableUsers?: boolean
   isDefault?: boolean

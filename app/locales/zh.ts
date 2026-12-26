@@ -1619,6 +1619,9 @@ const zh: Record<string, string> = {
   'assignment.strategyRoundRobin': '轮询',
   'assignment.strategyCustomerOwner': '客户归属',
   'assignment.strategyManual': '手动',
+  'assignment.skills': '所需技能',
+  'assignment.skillsHint': '逗号分隔。只派给具备全部技能的组员；没有合适的人时，工单留在未分派。',
+  'assignment.skillsRequired': '请至少填写一项技能',
   'assignment.targetGroup': '目标处理组',
   'assignment.targetGroupPlaceholder': '如：SOC-L1',
   'assignment.conditions': '匹配条件',
@@ -2420,7 +2423,7 @@ const zh: Record<string, string> = {
   'userGroup.manager': '组长 {0}',
   'userGroup.skills': '技能画像',
   'userGroup.skillsHint':
-    '逗号分隔，仅作说明，不参与派工过滤。',
+    '逗号分隔，仅作说明。按技能派工看的是成员资料里的技能。',
   'userGroup.responsibleCustomers': '负责客户',
   'userGroup.responsibleCustomersHint':
     '逗号分隔，填客户名或客户 ID。「客户归属」分派策略会把这些客户的工单派给本组。',
@@ -2703,6 +2706,8 @@ const zh: Record<string, string> = {
   'team.tempPassword': '{0} 的临时密码：{1}，请转交并提醒首次登录后修改。',
   'team.profileTitle': '成员资料',
   'team.profileDesc': '角色、分组与登录方式。',
+  'team.skills': '技能',
+  'team.skillsHint': '逗号分隔，供「技能匹配」分派规则选人（企业版）。',
   'team.assignable': '参与派工',
   'team.totalHandled': '累计处理',
   'team.memberId': '成员 ID',

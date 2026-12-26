@@ -238,6 +238,8 @@ Updates third-party libraries with known vulnerabilities, corrects the fingerpri
 - One Enterprise license now covers every node and environment your
   organization runs, including test and disaster recovery. There is no node
   limit.
+- Correction: licenses issued from 2026-12-27 cover one node by default, and
+  more nodes are sold separately.
 
 <!-- zh -->
 
@@ -264,6 +266,7 @@ Updates third-party libraries with known vulnerabilities, corrects the fingerpri
 ### 授权
 
 - 一张企业版许可证现在覆盖贵组织的全部节点和环境，包括测试和灾备，不限节点数。
+- 更正：自 2026-12-27 起，新签发的许可证默认包含 1 个节点，更多节点另购。
 
 ---
 

@@ -1006,40 +1006,47 @@ export const ASSIGNMENT_RULES = [
   },
 ]
 
+// 条件与动作必须是引擎认的格式（server/ee/services/automation.ts 的 conditionGroupSchema / actionsSchema，
+// 有测试把关）：写成别的格式时条件组等于空，会对每张工单都命中。除发通知外，动作只能作用于工单。
 export const AUTOMATION_RULES = [
   {
     name: 'Tag and prioritise CISA KEV vulnerabilities', trigger: 'TICKET_CREATED', status: 'ACTIVE', priority: 90,
     description: 'Vulnerability tickets referencing a CVE in the KEV catalog are raised to P2 and tagged for the weekly exposure report.',
-    conditions: { operator: 'AND', rules: [{ field: 'category', operator: 'equals', value: 'Vulnerability Management' }, { field: 'tags', operator: 'contains', value: 'cisa-kev' }] },
-    actions: [{ type: 'SET_PRIORITY', value: 'P2' }, { type: 'ADD_TAG', value: 'exposure-report' }],
+    conditions: { all: [{ field: 'category', operator: 'eq', value: 'Vulnerability Management' }, { field: 'tags', operator: 'contains', value: 'cisa-kev' }] },
+    actions: [{ type: 'set_priority', priority: 'P2' }, { type: 'add_tag', tags: ['exposure-report'] }],
     executionCount: 34, successCount: 34, failureCount: 0,
   },
   {
-    name: 'Escalate breached P1 tickets to L3', trigger: 'SLA_BREACHED', status: 'ACTIVE', priority: 100,
-    description: 'A P1 that breaches its first response target moves to the threat hunting group and notifies the SOC manager.',
-    conditions: { operator: 'AND', rules: [{ field: 'priority', operator: 'equals', value: 'P1' }] },
-    actions: [{ type: 'SET_GROUP', value: GROUPS.threatHunting }, { type: 'NOTIFY_ROLE', value: 'SOC_MANAGER' }, { type: 'ADD_TAG', value: 'sla-escalated' }],
+    name: 'Alert threat hunting when a P1 breaches its SLA', trigger: 'SLA_BREACHED', status: 'ACTIVE', priority: 100,
+    description: 'A P1 that breaches an SLA target is tagged, and the threat hunting group and SOC managers are notified.',
+    conditions: { all: [{ field: 'priority', operator: 'eq', value: 'P1' }] },
+    actions: [
+      { type: 'add_tag', tags: ['sla-escalated'] },
+      { type: 'send_notification', channel: 'IN_APP', target: GROUPS.threatHunting, content: '{{ticketNumber}} breached its SLA: {{title}}' },
+      { type: 'send_notification', channel: 'IN_APP', target: 'managers', content: '{{ticketNumber}} breached its SLA: {{title}}' },
+    ],
     executionCount: 6, successCount: 6, failureCount: 0,
   },
   {
-    name: 'Auto-close resolved tickets after seven days', trigger: 'SCHEDULED', status: 'ACTIVE', priority: 20,
-    description: 'Tickets sitting in RESOLVED for seven days with no further activity are closed. Reopening remains available.',
-    conditions: { operator: 'AND', rules: [{ field: 'status', operator: 'equals', value: 'RESOLVED' }, { field: 'daysSinceUpdate', operator: 'gte', value: 7 }] },
-    actions: [{ type: 'SET_STATUS', value: 'CLOSED' }, { type: 'ADD_COMMENT', value: 'Automatically closed after seven days with no further activity. Reopen if the issue recurs.' }],
+    name: 'Tag open P1 tickets for the daily review', trigger: 'SCHEDULED', status: 'ACTIVE', priority: 20,
+    description: 'Every day at 08:00, P1 tickets still in triage or in progress are tagged for the shift lead to review.',
+    triggerConfig: { cronExpression: '0 8 * * *', timezone: 'Europe/Berlin' },
+    conditions: { all: [{ field: 'priority', operator: 'eq', value: 'P1' }, { field: 'status', operator: 'in', value: ['TRIAGE', 'IN_PROGRESS'] }] },
+    actions: [{ type: 'add_tag', tags: ['daily-review'] }],
     executionCount: 212, successCount: 209, failureCount: 3,
   },
   {
-    name: 'Flag repeat infections on the same host', trigger: 'ALERT_RECEIVED', status: 'ACTIVE', priority: 85,
-    description: 'A malware or C2 alert on a host that had one within 30 days is tagged as a reinfection and raised to P2.',
-    conditions: { operator: 'AND', rules: [{ field: 'category', operator: 'in', value: ['Malware', 'Command and Control'] }, { field: 'hostPriorIncidents30d', operator: 'gte', value: 1 }] },
-    actions: [{ type: 'ADD_TAG', value: 'reinfection' }, { type: 'SET_PRIORITY', value: 'P2' }],
+    name: 'Notify investigators of C2 and impact alerts', trigger: 'ALERT_RECEIVED', status: 'ACTIVE', priority: 85,
+    description: 'High and critical command and control or impact alerts notify the investigation group as soon as they arrive.',
+    conditions: { all: [{ field: 'category', operator: 'in', value: ['Command and Control', 'Impact'] }, { field: 'severity', operator: 'in', value: ['HIGH', 'CRITICAL'] }] },
+    actions: [{ type: 'send_notification', channel: 'IN_APP', target: GROUPS.investigation, content: '{{severity}} alert: {{title}}' }],
     executionCount: 3, successCount: 3, failureCount: 0,
   },
   {
-    name: 'Draft: suppress low-severity alerts from the staging cluster', trigger: 'ALERT_RECEIVED', status: 'DRAFT', priority: 30,
-    description: 'Not enabled yet. Staging generates roughly 40 low-severity alerts a day that never become tickets, but the filter needs a review before it goes live.',
-    conditions: { operator: 'AND', rules: [{ field: 'severity', operator: 'in', value: ['LOW', 'INFO'] }, { field: 'tags', operator: 'contains', value: 'staging' }] },
-    actions: [{ type: 'SET_ALERT_STATUS', value: 'CLOSED' }],
+    name: 'Draft: remind the assignee before an SLA breach', trigger: 'SLA_WARNING', status: 'DRAFT', priority: 30,
+    description: 'Not enabled yet. Adds an internal note to P1 and P2 tickets that are about to breach; the wording needs a review before it goes live.',
+    conditions: { all: [{ field: 'priority', operator: 'in', value: ['P1', 'P2'] }] },
+    actions: [{ type: 'add_comment', content: 'This ticket is about to breach its SLA. Please update it or escalate.' }],
     executionCount: 0, successCount: 0, failureCount: 0,
   },
 ]

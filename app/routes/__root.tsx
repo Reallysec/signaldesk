@@ -10,6 +10,7 @@ import {
   resolveLanguage,
 } from "@/context/language-provider"
 import { GeneralError, NotFoundError } from "@/features/errors"
+import { DISPLAY_TIMEZONE } from "@/features/shared/date-time"
 import { validateScopeSearch } from "@/features/shared/scope"
 import { QueryProvider } from "@/lib/query-client"
 // Plain side-effect import, NOT `?url`. With `?url` Vite hands back the
@@ -90,7 +91,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     // suppressHydrationWarning on both elements: next-themes' inline script
     // sets the class and colorScheme before React hydrates, so the server HTML
     // and the DOM React finds are expected to differ here.
-    <html lang={language === "zh" ? "zh-CN" : "en"} suppressHydrationWarning>
+    // data-timezone：浏览器端的 DISPLAY_TIMEZONE 从这里读（features/shared/date-time.tsx）
+    <html
+      lang={language === "zh" ? "zh-CN" : "en"}
+      data-timezone={DISPLAY_TIMEZONE}
+      suppressHydrationWarning
+    >
       <head>
         <HeadContent />
         {/* No border guard here, and none is wanted. The one thing this app

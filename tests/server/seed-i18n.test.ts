@@ -45,4 +45,11 @@ describe('种子文案本地化', () => {
     expect(SEED).toMatch(/import \{[^}]*\bserverLang\b[^}]*\} from '\.\.\/server\/lib\/locale'/)
     expect(SEED).toMatch(/serverLang\(\) === 'en'/)
   })
+
+  it('内置 SLA 规则不分级别都写实例时区，不落到库里固定的 Asia/Shanghai', () => {
+    const create = SEED.slice(SEED.indexOf('prisma.slaRule.create('), SEED.indexOf('default SLA rules'))
+    // businessHours 不能放在 is24x7 的条件里，否则 P3 / P4 会用列默认值
+    expect(create).toMatch(/^ {8}businessHours: \{$/m)
+    expect(create).toContain('timezone: serverTimezone()')
+  })
 })

@@ -74,10 +74,32 @@ function orderDate(fmt: Exclude<DateFormat, "auto">, { y, m, d }: { y: string; m
   return `${m}/${d}/${y}`
 }
 
-/** 跟 server/lib/locale.ts 的 serverTimezone() 同一个默认值；部署时用 VITE_DEFAULT_TIMEZONE 覆盖 */
-export const DISPLAY_TIMEZONE: string =
-  (import.meta.env.VITE_DEFAULT_TIMEZONE as string | undefined)?.trim() ||
-  "Asia/Shanghai"
+function isTimezone(tz: string | undefined): tz is string {
+  if (!tz) return false
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 实例时区，与 server/lib/locale.ts 的 serverTimezone() 同一个来源（DEFAULT_TIMEZONE）。
+ *
+ * why 不在构建时定：镜像是同一份，时区是每个部署自己的。服务端直接读环境变量，
+ * 由 __root.tsx 写到 <html data-timezone>；浏览器从那里读，两边一致，水合不会错位。
+ * 填错的时区名回落默认值，不让整个界面因为 RangeError 打不开。
+ */
+export function resolveDisplayTimezone(): string {
+  const configured =
+    typeof document === "undefined"
+      ? (process.env as Record<string, string | undefined>).DEFAULT_TIMEZONE?.trim()
+      : document.documentElement.dataset.timezone
+  return isTimezone(configured) ? configured : "Asia/Shanghai"
+}
+
+export const DISPLAY_TIMEZONE: string = resolveDisplayTimezone()
 
 const LOCALE: Record<Language, string> = { zh: "zh-CN", en: "en-US" }
 

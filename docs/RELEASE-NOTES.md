@@ -11,6 +11,71 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.2 — 2026-12-26
+
+New installations can choose their language and time zone, and the interface now shows times in the time zone the instance is set to.
+
+### Before you upgrade
+
+- **If you set `DEFAULT_TIMEZONE` in `.env`, times in the interface change to that time zone.**
+  Until now the interface always showed Asia/Shanghai time, while emails and
+  SLA calculations already used your setting. Stored times are not changed. If
+  you never set it, nothing changes.
+- There is no database migration. To go back to 1.4.1, set
+  `APP_IMAGE_TAG=1.4.1` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### New
+
+- `install.sh` accepts `--lang en` or `--lang zh` (or `SIGNALDESK_LANG`) on a
+  first install. Built-in role and SLA rule names, ticket history and emails
+  use that language. The default is still Chinese, and existing installations
+  keep their language.
+- `install.sh` accepts `--timezone`, for example `Europe/Berlin` (or
+  `SIGNALDESK_TIMEZONE`), on a first install. With `--lang en` it defaults to
+  the host's time zone, otherwise to Asia/Shanghai.
+
+### Fixes
+
+- The interface follows `DEFAULT_TIMEZONE`, so due times on screen match those
+  in emails.
+- On a new installation, the built-in P3 and P4 SLA rules use the instance's
+  time zone for working hours. They always used Asia/Shanghai before. Existing
+  rules are not changed; if yours are wrong, edit the time zone in the SLA rule.
+- The automation rules in the English demo data used a format the engine does
+  not recognise, so they matched every ticket. They are now valid rules. Only
+  the optional demo data was affected.
+
+<!-- zh -->
+
+全新安装时可以选择语言和时区，界面显示的时间改为跟随实例时区。
+
+### 升级前请注意
+
+- **如果 `.env` 里设了 `DEFAULT_TIMEZONE`，升级后界面时间会改按该时区显示。**
+  此前界面固定显示上海时间，而邮件和 SLA 计算已经按这项设置走。已保存的时间不变。没有设过的实例不受影响。
+- 本次没有数据库迁移。要退回 1.4.1，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.1`，
+  再执行 `docker compose up -d --no-deps app`。
+- **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。
+
+### 新增
+
+- `install.sh` 首次安装时可用 `--lang en` 或 `--lang zh`（或 `SIGNALDESK_LANG`）选择语言，
+  内置角色名、SLA 规则名、工单历史和邮件都按它写。默认仍是中文，已有安装的语言不变。
+- `install.sh` 首次安装时可用 `--timezone` 指定时区，例如 `Europe/Berlin`（或 `SIGNALDESK_TIMEZONE`）。
+  不指定时，`--lang en` 使用主机时区，其余为 Asia/Shanghai。
+
+### 修复
+
+- 界面时间跟随 `DEFAULT_TIMEZONE`，与邮件里的截止时间一致。
+- 全新安装时，内置的 P3、P4 SLA 规则按实例时区计算工作时间，此前固定按上海时间。
+  已有规则不会改动，时区不对的可以在 SLA 规则里修改。
+- 英文演示数据里的自动化规则用了引擎不识别的格式，会对每张工单都命中，现已改为有效规则。
+  只影响可选的演示数据。
+
+---
+
 ## 1.4.1 — 2026-12-26
 
 Makes Skill Match assignment work: you can now set the skills a rule needs and the skills each member has.

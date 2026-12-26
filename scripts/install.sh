@@ -11,6 +11,10 @@
 #                           默认先 GitHub，失败再国内镜像。等价环境变量 SIGNALDESK_MIRROR。
 #       --bundle <file>     不下载，装本机上的交付包（断网主机；同目录要有它的 .sha256）
 #       -y, --yes           升级时不询问，直接装（没有终端时本来就不询问）
+#       --lang zh|en        实例语言，只在首次安装时生效（默认 zh）。等价环境变量 SIGNALDESK_LANG。
+#                           内置角色名、SLA 规则名在首次启动时按它写进数据库，之后换语言不会跟着变。
+#       --timezone <name>   实例时区，如 Europe/Berlin，只在首次安装时生效。等价环境变量 SIGNALDESK_TIMEZONE。
+#                           不指定时：--lang en 用本机时区，否则 Asia/Shanghai。
 #       SIGNALDESK_URL / SIGNALDESK_ADMIN_EMAIL（环境变量）  首次安装写入的访问地址与管理员邮箱
 #       --download-only     只下载并校验交付包到当前目录，不安装（拷到断网主机手动部署）
 #
@@ -32,7 +36,7 @@ GH_BASE="${SIGNALDESK_GITHUB_BASE:-https://github.com/$GH_REPO/releases}"
 # 容器以 UID 65532（distroless nonroot）运行，bind mount 的目录要归它。
 APP_UID=65532
 
-VERSION=""; DOWNLOAD_ONLY=0; ASSUME_YES=0; BUNDLE=""; MIRROR="${SIGNALDESK_MIRROR:-}"
+VERSION=""; DOWNLOAD_ONLY=0; ASSUME_YES=0; BUNDLE=""; MIRROR="${SIGNALDESK_MIRROR:-}"; SITE_LANG="${SIGNALDESK_LANG:-}"; SITE_TZ="${SIGNALDESK_TIMEZONE:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --download-only) DOWNLOAD_ONLY=1; shift ;;
@@ -41,7 +45,9 @@ while [ $# -gt 0 ]; do
     --version) VERSION="${2#v}"; shift 2 ;;
     --dir)     DIR="${2:?}"; shift 2 ;;
     --mirror)  MIRROR="${2:?}"; shift 2 ;;
-    -h|--help) sed -n '4,17p' "$0" 2>/dev/null || true; exit 0 ;;
+    --lang)    SITE_LANG="${2:?}"; shift 2 ;;
+    --timezone) SITE_TZ="${2:?}"; shift 2 ;;
+    -h|--help) sed -n '4,21p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -55,6 +61,19 @@ case "$MIRROR" in
   cn)     ORDER="cn github" ;;
   *) fail "--mirror must be github or cn" ;;
 esac
+case "$SITE_LANG" in ""|zh|en) ;; *) fail "--lang must be zh or en" ;; esac
+# 时区名写错的话应用算 SLA 时会报错，所以装之前就拦下；没有 zoneinfo 的精简系统只查格式
+is_timezone() {
+  printf '%s' "$1" | grep -Eq '^[A-Za-z]+([/_+-][A-Za-z0-9]+)*$' || return 1
+  [ ! -d /usr/share/zoneinfo ] || [ -f "/usr/share/zoneinfo/$1" ]
+}
+host_timezone() {  # 取不到就不输出
+  local tz
+  tz="$(readlink -f /etc/localtime 2>/dev/null | sed -n 's|^.*/zoneinfo/||p')"
+  [ -n "$tz" ] || tz="$(head -1 /etc/timezone 2>/dev/null || true)"
+  if is_timezone "$tz"; then printf '%s' "$tz"; fi
+}
+[ -z "$SITE_TZ" ] || is_timezone "$SITE_TZ" || fail "unknown --timezone: $SITE_TZ (use an IANA name such as Europe/Berlin)"
 [ -z "$VERSION" ] || printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*$' || fail "bad --version: $VERSION"
 
 # ── 前置检查 ─────────────────────────────────────────────────────────────────
@@ -240,11 +259,17 @@ if [ ! -f .env ]; then
     echo "API_DOMAIN=$SITE_URL"
     echo "WEBSITE_DOMAIN=$SITE_URL"
     echo "CORS_ORIGIN=$SITE_URL"
+    # 不指定就不写，应用自己默认 zh
+    [ -z "$SITE_LANG" ] || echo "DEFAULT_LOCALE=$SITE_LANG"
+    [ -n "$SITE_TZ" ] || [ "$SITE_LANG" != en ] || SITE_TZ="$(host_timezone)"
+    [ -z "$SITE_TZ" ] || echo "DEFAULT_TIMEZONE=$SITE_TZ"
     echo "SEED_ON_BOOT=1"
     echo "SEED_ADMIN_EMAIL=$ADMIN_EMAIL"
     echo "SEED_ADMIN_PASSWORD=$ADMIN_PASSWORD"
   } > .env
   chmod 600 .env
+elif [ -n "$SITE_LANG$SITE_TZ" ]; then
+  say "== --lang and --timezone only apply to a first install; keeping what is set in $DIR/.env"
 fi
 if grep -q '^APP_IMAGE_TAG=' .env; then sed -i "s|^APP_IMAGE_TAG=.*|APP_IMAGE_TAG=$VERSION|" .env
 else printf 'APP_IMAGE_TAG=%s\n' "$VERSION" >> .env; fi

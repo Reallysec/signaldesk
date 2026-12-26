@@ -67,6 +67,29 @@ run "$T/w6" bash "$SCRIPT" --mirror nope --download-only
 [ "$rc" != 0 ] && echo "$out" | grep -q 'must be github or cn' \
   && ok "rejects an unknown --mirror" || bad "bad --mirror ($out)"
 
+run "$T/l1" bash "$SCRIPT" --lang fr --download-only
+[ "$rc" != 0 ] && echo "$out" | grep -q 'must be zh or en' \
+  && ok "rejects an unknown --lang" || bad "bad --lang ($out)"
+
+run "$T/l2" bash "$SCRIPT" --timezone 'Mars/Base; rm' --download-only
+[ "$rc" != 0 ] && echo "$out" | grep -q 'unknown --timezone' \
+  && ok "rejects a malformed --timezone" || bad "bad --timezone ($out)"
+
+# 首次安装写 .env：--lang en 落成 DEFAULT_LOCALE=en；不指定就不写；已有 .env 时不改语言（只取写 .env 的那一段来跑）
+env_of() { ( set -e; cd "$1"; SITE_LANG="$2"; SITE_TZ="${3:-}"; DIR="$1"; host_timezone() { printf Europe/Berlin; }; say() { echo "$*"; }
+  eval "$(sed -n '/^rand() {/,/^if grep -q .^APP_IMAGE_TAG/p' "$SCRIPT" | sed '$d')" ) 2>&1; }
+for d in en none tz; do mkdir -p "$T/env-$d"; cp "$HERE/../deploy/bundle/.env.example" "$T/env-$d/"; done
+env_of "$T/env-en" en >/dev/null; env_of "$T/env-none" "" >/dev/null; env_of "$T/env-tz" en America/New_York >/dev/null
+[ "$(grep -c '^DEFAULT_LOCALE=en$' "$T/env-en/.env")" = 1 ] && ! grep -q '^DEFAULT_LOCALE=' "$T/env-none/.env" \
+  && grep -q '^SEED_ON_BOOT=1$' "$T/env-none/.env" \
+  && ok "--lang en is written to a new .env, and nothing is written without it" || bad "--lang in .env"
+tz_in() { sed -n 's/^DEFAULT_TIMEZONE=//p' "$T/env-$1/.env"; }
+[ "$(tz_in en)" = Europe/Berlin ] && [ -z "$(tz_in none)" ] && [ "$(tz_in tz)" = America/New_York ] \
+  && ok "--lang en takes the host time zone, --timezone wins, nothing is written without them" || bad "timezone ($(tz_in en)|$(tz_in none)|$(tz_in tz))"
+keep="$(env_of "$T/env-en" zh)"
+grep -q '^DEFAULT_LOCALE=en$' "$T/env-en/.env" && echo "$keep" | grep -q 'first install' \
+  && ok "--lang on an existing install is ignored with a message" || bad "--lang on upgrade ($keep)"
+
 run "$T/w7" bash "$SCRIPT" --version 1.x --download-only
 [ "$rc" != 0 ] && echo "$out" | grep -q 'bad --version' \
   && ok "rejects a malformed --version" || bad "bad --version ($out)"

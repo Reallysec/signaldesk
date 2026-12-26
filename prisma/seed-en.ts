@@ -486,6 +486,7 @@ async function main() {
         description: r.description,
         status: r.status as never,
         trigger: r.trigger as never,
+        triggerConfig: r.triggerConfig,
         conditions: r.conditions,
         actions: r.actions,
         priority: r.priority,

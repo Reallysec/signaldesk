@@ -45,6 +45,8 @@ curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/inst
 | `--version <x.y.z>` | 最新版 | 安装指定版本 |
 | `--dir <路径>` | `/opt/signaldesk` | 数据盘挂载在其他路径 |
 | `--download-only` | 无 | 只下载并校验，拷到断网主机手动部署 |
+| `--lang <zh\|en>` 或 `SIGNALDESK_LANG` | `zh` | 实例语言，只在首次安装时生效。内置角色名、SLA 规则名按它写入 |
+| `--timezone <时区名>` 或 `SIGNALDESK_TIMEZONE` | `Asia/Shanghai`；`--lang en` 时为主机时区 | 实例时区，只在首次安装时生效。界面、邮件和内置 SLA 规则都按它 |
 | `SIGNALDESK_URL` | `http://<本机首个 IP>:3000` | 浏览器访问的地址，只在首次安装时写入 `.env` |
 | `SIGNALDESK_ADMIN_EMAIL` | `admin@example.com` | 首个管理员的邮箱 |
 

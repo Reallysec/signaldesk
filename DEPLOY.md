@@ -53,6 +53,8 @@ curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/inst
 | `--download-only` | 只下载校验到当前目录，不安装（离线主机用，见方式二） |
 | `--bundle SignalDesk-1.4.0.tar.gz` | 不下载，装本机上的交付包（断网主机用，同目录要有它的 `.sha256`） |
 | `--yes` | 升级时不询问，直接装 |
+| `--lang en` | 实例语言 `zh` / `en`（默认 `zh`），只在首次安装时生效，写入 `.env` 的 `DEFAULT_LOCALE`；等价环境变量 `SIGNALDESK_LANG`。内置角色名和 SLA 规则名首次启动时按它写入，之后不随设置变化 |
+| `--timezone Europe/Berlin` | 实例时区，只在首次安装时生效，写入 `.env` 的 `DEFAULT_TIMEZONE`；等价环境变量 `SIGNALDESK_TIMEZONE`。不指定时，`--lang en` 用主机时区，否则为 `Asia/Shanghai` |
 | 环境变量 `SIGNALDESK_ADMIN_EMAIL` | 首个管理员邮箱（默认 `admin@example.com`） |
 | 环境变量 `SIGNALDESK_URL` | 浏览器访问的地址，首次安装时写入 `.env`（默认 `http://<本机首个 IP>:3000`） |
 

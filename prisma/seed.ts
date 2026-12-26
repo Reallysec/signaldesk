@@ -291,18 +291,15 @@ async function main() {
         tenantId: tenant.id,
         name: sla.name,
         ticketPriority: sla.ticketPriority,
-        ...(is24x7
-          ? {
-              businessHours: {
-                mode: '24x7',
-                workDays: [1, 2, 3, 4, 5],
-                startTime: '09:00',
-                endTime: '18:00',
-                timezone: serverTimezone(),
-                holidays: [],
-              },
-            }
-          : {}),
+        // 四级都显式写时区：库里的列默认值固定是 Asia/Shanghai，海外实例的 P3 / P4 会按上海的上班时间计时
+        businessHours: {
+          ...(is24x7 ? { mode: '24x7' } : {}),
+          workDays: [1, 2, 3, 4, 5],
+          startTime: '09:00',
+          endTime: '18:00',
+          timezone: serverTimezone(),
+          holidays: [],
+        },
         businessHoursConfig: sla.businessHoursConfig,
         nonBusinessHoursConfig: sla.nonBusinessHoursConfig,
         ...(is24x7 ? { escalations: defaultEscalations[sla.ticketPriority as 'P1' | 'P2'] as object[] } : {}),

@@ -38,10 +38,10 @@
 You need a Linux host with Docker Engine 24+ and Compose v2; 2 CPU cores, 4 GB of memory and 40 GB of disk are enough for a small team.
 
 ```bash
-curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/reallysec/signaldesk/releases/latest/download/install.sh | sudo SIGNALDESK_LANG=en bash
 ```
 
-The installer downloads the release bundle, verifies its checksum, installs to `/opt/signaldesk`, generates the secrets in `.env`, starts PostgreSQL, Redis and the app, and prints the first administrator's login. Open `http://<host>:3000` and sign in. Run it again later to upgrade; `.env` and `data/` are kept.
+The installer downloads the release bundle, verifies its checksum, installs to `/opt/signaldesk`, generates the secrets in `.env`, starts PostgreSQL, Redis and the app, and prints the first administrator's login. Open `http://<host>:3000` and sign in. `SIGNALDESK_LANG` (`en` or `zh`, default `zh`) sets the language of built-in role and SLA rule names, ticket history and emails; set it on the first install, because names already stored are not translated later. With `en`, the time zone is taken from the host; set `SIGNALDESK_TIMEZONE=Europe/Berlin` to choose another. Run it again later to upgrade; `.env` and `data/` are kept.
 
 <details>
 <summary><b>Air-gapped host</b></summary>
@@ -57,7 +57,7 @@ Copy `SignalDesk-<version>.tar.gz` to the target host, then:
 ```bash
 tar xzf SignalDesk-<version>.tar.gz && cd SignalDesk-<version>
 docker load -i SignalDesk-images-<version>.tar
-cp .env.example .env        # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET (openssl rand -hex 32), the three URLs, SEED_*
+cp .env.example .env        # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET (openssl rand -hex 32), the three URLs, DEFAULT_LOCALE=en, DEFAULT_TIMEZONE, SEED_*
 mkdir -p data uploads backups && sudo chown -R 65532:65532 data uploads   # the container runs as UID 65532
 docker compose up -d
 ```

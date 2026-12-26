@@ -23,6 +23,10 @@ Shows what changes before and after an update, keeps a record of recent updates,
   `install.sh`. The migration runs on start and takes a few seconds.
 - **Still on 1.2.x:** online update will not offer this version. Re-run
   `install.sh`; your data and settings are kept.
+- Going back to 1.3.2: set `APP_IMAGE_TAG=1.3.2` in `.env` and run
+  `docker compose up -d --no-deps app`. 1.3.2 runs on the updated database, so
+  no restore is needed. `rst-update.sh --rollback` refuses this version because
+  of the new table.
 
 ### New
 
@@ -57,6 +61,7 @@ Shows what changes before and after an update, keeps a record of recent updates,
 - **请先备份数据库。** 这一版新增一张表，如果启动失败，不会自动退回上一个版本。
 - 在「设置 › 在线更新」里点「立即安装」，或重跑 `install.sh`。启动时自动执行数据库迁移，需要几秒。
 - **仍在使用 1.2.x：** 在线更新里看不到这一版。请重跑 `install.sh` 升级，数据和设置都会保留。
+- 回退到 1.3.2：`.env` 设 `APP_IMAGE_TAG=1.3.2` 后执行 `docker compose up -d --no-deps app`。1.3.2 可以直接用升级后的数据库，不需要还原备份。因为新增了表，`rst-update.sh --rollback` 会拒绝退回。
 
 ### 新增
 

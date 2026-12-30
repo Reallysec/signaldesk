@@ -34,6 +34,23 @@ export class AiApiError extends Error {
   }
 }
 
+/** 模型回了 200 但正文是空的：推理模型把输出上限全花在思考上。token 已经花掉，调用方写失败审计时要带上 */
+export class AiEmptyAnswerError extends Error {
+  constructor(
+    public readonly tokensUsed: number,
+    public readonly durationMs: number
+  ) {
+    super('模型没有返回内容，可能是输出 Token 上限太小（推理模型需要更大的上限）')
+    this.name = 'AiEmptyAnswerError'
+  }
+}
+
+/** 正文要直接落库或展示的调用用它把关，免得空内容盖掉已有的摘要、还记成成功 */
+export function requireAnswer<T extends { content: string; tokensUsed: number; durationMs: number }>(result: T): T {
+  if (!result.content.trim()) throw new AiEmptyAnswerError(result.tokensUsed, result.durationMs)
+  return result
+}
+
 /**
  * 是否值得重试：厂商限流 / 服务端错误 / 网络与超时。
  * 401/403/400 这类是配置错，重试只会把同样的 401 再打两遍；配额超限由护栏自己处理。

@@ -146,7 +146,7 @@ export function LicenseSettings({
 
   const daysLeft = info?.daysLeft ?? null
   const expiringSoon = daysLeft !== null && daysLeft <= 30
-  const isActive = info?.status === "ACTIVE"
+  const isActive = info?.status === "ACTIVE" || info?.status === "GRACE"
   // 没有企业版许可证实现的构建（开源源码自建）：不能激活，只看版本与对比
   const licensing = info?.licensing ?? true
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { normalizeAlert } from '../../server/services/alert-normalize'
 
 /**
@@ -167,7 +167,7 @@ describe('通用格式告警契约', () => {
       const a = normalizeAlert(P, {})
       expect(a.title).toBe('Alert')
       expect(a.severity).toBe('MEDIUM')
-      expect(a.alertId).toMatch(/^ALT-\d+$/)
+      expect(a.alertId).toMatch(/^ALT-\d+-[0-9a-f]{8}$/)
       expect(a.fingerprint).toBeTruthy()
       expect(a.alertTime.getTime()).not.toBeNaN()
     })
@@ -192,6 +192,77 @@ describe('通用格式告警契约', () => {
       expect(a.severity).toBe('HIGH')
       expect(a.hostnames).toEqual(['h1'])
     }
+  })
+})
+
+describe('不带编号的告警', () => {
+  // alertId 进唯一约束，撞号会被当成重投：回 200 但整条告警丢掉
+  it.each([
+    ['ZABBIX', { title: 't' }],
+    ['SPLUNK', { result: { host: 'h' } }],
+    ['ELK', { severity: 'high' }],
+    ['WAZUH', { rule: { description: 'x' } }],
+  ])('%s：同一毫秒到达的多条各有各的编号', (provider, payload) => {
+    vi.useFakeTimers()
+    try {
+      const ids = Array.from({ length: 50 }, () => normalizeAlert(provider, payload).alertId)
+      expect(new Set(ids).size).toBe(50)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Wazuh 原生告警', () => {
+  // Wazuh 解码出的字段就放在顶层 data 里，不是外层包装
+  const native = (over: Record<string, unknown> = {}) => ({
+    id: '1767052800.12345',
+    timestamp: '2026-12-30T00:00:00.000+0000',
+    rule: {
+      id: '40112',
+      level: 12,
+      description: 'Multiple authentication failures followed by a success.',
+      groups: ['syslog', 'attacks'],
+      mitre: { id: ['T1078', 'T1110'], tactic: ['Initial Access', 'Credential Access'] },
+    },
+    agent: { id: '012', name: 'bastion-02' },
+    data: { srcip: '203.0.113.45', dstuser: 'root' },
+    ...over,
+  })
+  const parsed = {
+    alertId: expect.stringMatching(/^1767052800\.12345-[0-9a-f]+$/),
+    title: 'Multiple authentication failures followed by a success.',
+    severity: 'CRITICAL',
+    hostnames: ['bastion-02'],
+    sourceIps: ['203.0.113.45'],
+    usernames: ['root'],
+    mitreTechniques: ['T1078', 'T1110'],
+    category: 'syslog',
+  }
+
+  it('带 data 字段时，规则、等级、主机、MITRE 都不丢', () => {
+    expect(normalizeAlert('WAZUH', native())).toMatchObject(parsed)
+  })
+
+  it('外面多包一层 data 的报文照旧能解析', () => {
+    expect(normalizeAlert('WAZUH', { data: native() })).toMatchObject(parsed)
+  })
+
+  it('不同管理节点的告警编号相同也不撞号，同一条重投编号不变', () => {
+    const id = (manager: string) => normalizeAlert('WAZUH', native({ manager: { name: manager } })).alertId
+    expect(id('m1')).toBe(id('m1'))
+    expect(id('m1')).not.toBe(id('m2'))
+  })
+
+  it('同一规则：同主机合并，不同主机各自成告警', () => {
+    const fp = (name?: string) => normalizeAlert('WAZUH', native({ agent: { name } })).fingerprint
+    expect(fp('web-01')).toBe(fp('web-01'))
+    expect(fp('web-01')).not.toBe(fp('web-02'))
+  })
+
+  it('同一主机描述相同、规则号不同时不合并', () => {
+    const fp = (id: string) => normalizeAlert('WAZUH', native({ rule: { id, description: 'x' } })).fingerprint
+    expect(fp('1')).not.toBe(fp('2'))
   })
 })
 

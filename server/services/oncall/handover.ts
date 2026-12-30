@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma'
 import { logger } from '../../lib/logger'
 import { eventBus } from '../../lib/event-bus'
 import { writeAuditLog } from '../audit'
-import { callAi, createEgressMasker, getActiveAiConfig } from '../ai'
+import { AiEmptyAnswerError, callAi, createEgressMasker, getActiveAiConfig, requireAnswer } from '../ai'
 import { parseGuardFeatures, sanitizeAiOutput } from '../ai-guardrail'
 import { isManager } from '../roles'
 import { getChatNotifier } from '../soc/registry'
@@ -440,7 +440,7 @@ export async function generateAiSummary(
   const started = Date.now()
   try {
     // 不传 sendUnmaskedReason：标题与交班备注里常有 IP、主机名、用户名，出口按租户的脱敏模式遮
-    const r = await callAi(config, SUMMARY_SYSTEM, userPrompt, { operation: 'oncall_handover', masker })
+    const r = requireAnswer(await callAi(config, SUMMARY_SYSTEM, userPrompt, { operation: 'oncall_handover', masker }))
     const guard = parseGuardFeatures(config.features)
     // 给人看的那份用同一个脱敏器把占位符换回原值（只在本租户内展示），再过输出护栏与 NUL 清理；
     // AIAudit 存的是模型回的脱敏原样
@@ -466,7 +466,7 @@ export async function generateAiSummary(
           tenantId, userId: actor.userId, operationType: 'oncall_handover',
           provider: config.provider, model: config.modelParams.model,
           prompt: masker.maskText(userPrompt).slice(0, 5000), systemPrompt: SUMMARY_SYSTEM,
-          response: '', durationMs: Date.now() - started, success: false,
+          response: '', tokensUsed: err instanceof AiEmptyAnswerError ? err.tokensUsed : undefined, durationMs: Date.now() - started, success: false,
           error: (err as Error).message?.slice(0, 1000), metadata: { handoverId: id },
         },
       })

@@ -18,7 +18,7 @@ import { logger as appLogger } from './lib/logger'
 import { csrfProtection } from './middleware/csrf'
 import { rejectNulBytes } from './middleware/reject-nul-bytes'
 import { jsonBodyErrors } from './middleware/json-body'
-import { rateLimiter, sessionOrIpKey } from './middleware/rate-limit'
+import { hasOwnRateLimit, rateLimiter, sessionOrIpKey } from './middleware/rate-limit'
 import { startSlaWorkers } from './workers/sla.worker'
 import { startNotificationWorker } from './workers/notification.worker'
 import { startTriageWorker } from './workers/triage.worker'
@@ -74,9 +74,8 @@ app.use('*', csrfProtection())
 // 的分析师也都在同一个出口 IP 后面。带 session cookie 的请求按 cookie 哈希分桶，
 // 每个会话 200/分钟，未登录（登录、健康检查、Open API）仍按 IP。
 //
-// SCIM 走自己的配额（按 API Key 计数，见 ee/routes/scim.ts）:Azure AD 首轮全量同步
-// 会连续打上千次请求,而且全部来自同一个出口 IP —— 按 IP 的 200/分钟会把客户上线
-// 当天就打成 429。豁免的不是「没有限流」,是「换了一把更合适的尺子」。
+// 告警接入与 SCIM 走自己的配额（按 API Key 计数，见 hasOwnRateLimit）。
+// 豁免的不是「没有限流」,是「换了一把更合适的尺子」。
 const globalLimiter = rateLimiter({
   name: 'global',
   windowMs: 60_000,
@@ -84,7 +83,7 @@ const globalLimiter = rateLimiter({
   keyGenerator: sessionOrIpKey,
 })
 app.use('*', (c, next) =>
-  c.req.path.startsWith('/api/scim/') ? next() : globalLimiter(c, next)
+  hasOwnRateLimit(c.req.path) ? next() : globalLimiter(c, next)
 )
 
 // 带 NUL 的查询串 / 路径 / JSON 请求体一律 400（Postgres 存不了 NUL，放进去就是 500）。

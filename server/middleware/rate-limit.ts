@@ -80,6 +80,16 @@ export async function sessionOrIpKey(c: Context): Promise<string> {
 }
 
 /**
+ * 这些接口按 API Key 计数、有自己的配额，不走全站「每 IP 200 次/分钟」。
+ *  - 告警接入（routes/alerts.ts）：一台 SIEM 的告警全部来自同一个 IP，全站限流会先于
+ *    WEBHOOK_RATE_LIMIT_PER_MIN 生效，管理员调高配额也没用，告警风暴时照样被拒
+ *  - SCIM（ee/routes/scim.ts）：Azure AD 首轮全量同步会从同一个 IP 连续打上千次请求
+ */
+const OWN_RATE_LIMIT_PREFIXES = ['/api/alerts/webhook/', '/api/scim/']
+
+export const hasOwnRateLimit = (path: string) => OWN_RATE_LIMIT_PREFIXES.some((p) => path.startsWith(p))
+
+/**
  * 尝试获取 Redis 连接，如果连接不可用则返回 null。
  * 不可用时自动降级为内存计数。
  */
@@ -122,6 +132,61 @@ function sweepMemStore(store: Map<string, { resetAt: number }>, now: number) {
   if (store.size >= MEM_MAX_ENTRIES) store.clear()
 }
 
+/** 固定窗口计数 +1，返回当前计数与窗口重置时间（Unix 秒） */
+async function hitCounter(key: string, windowMs: number): Promise<{ current: number; resetAt: number }> {
+  const windowSec = Math.ceil(windowMs / 1000)
+  const redis = tryRedis()
+
+  if (redis) {
+    // ---- Redis 计数 ----
+    // 一次 MULTI 拿齐,避免 incr 与 expire 之间进程挂掉留下**永不过期**的计数键
+    // (那个 key 会把对应 IP 永久锁在限流之外)。EXPIRE ... NX 只在无 TTL 时设置,
+    // 所以重复调用不会把窗口滑动延长。
+    const res = await redis.multi().incr(key).expire(key, windowSec, 'NX').ttl(key).exec()
+    const ttl = (res?.[2]?.[1] as number) ?? windowSec
+    return {
+      current: (res?.[0]?.[1] as number) ?? 1,
+      resetAt: Math.floor(Date.now() / 1000) + (ttl > 0 ? ttl : windowSec),
+    }
+  }
+
+  // ---- 内存降级 ----
+  const now = Date.now()
+  sweepMemStore(memStore, now)
+  const entry = memStore.get(key)
+  if (!entry || now >= entry.resetAt) {
+    memStore.set(key, { count: 1, resetAt: now + windowMs })
+    return { current: 1, resetAt: Math.ceil((now + windowMs) / 1000) }
+  }
+  entry.count += 1
+  return { current: entry.count, resetAt: Math.ceil(entry.resetAt / 1000) }
+}
+
+// ---------------------------------------------------------------------------
+// API Key 认证失败计数（按 IP）
+// ---------------------------------------------------------------------------
+
+/** 每 IP 每分钟允许的认证失败次数，与这些接口豁免掉的全站限流同一档 */
+export const API_KEY_FAILURE_MAX = 200
+const API_KEY_FAILURE_WINDOW_MS = 60_000
+
+const apiKeyFailureKey = (ip: string) => `ratelimit:api-key-fail:${ip}`
+
+/** 只在认证失败后调用，成功的请求不计数 */
+export async function recordApiKeyFailure(ip: string): Promise<void> {
+  await hitCounter(apiKeyFailureKey(ip), API_KEY_FAILURE_WINDOW_MS)
+}
+
+/** 该 IP 本窗口的认证失败次数是否已用完。只读，不计数 */
+export async function apiKeyFailuresExceeded(ip: string): Promise<boolean> {
+  const key = apiKeyFailureKey(ip)
+  const redis = tryRedis()
+  if (redis) return Number(await redis.get(key)) >= API_KEY_FAILURE_MAX
+
+  const entry = memStore.get(key)
+  return !!entry && Date.now() < entry.resetAt && entry.count >= API_KEY_FAILURE_MAX
+}
+
 // ---------------------------------------------------------------------------
 // rateLimiter — 通用请求速率限制中间件
 // ---------------------------------------------------------------------------
@@ -135,41 +200,9 @@ export function rateLimiter(opts: RateLimiterOptions) {
     message = '请求过于频繁，请稍后再试',
   } = opts
 
-  const windowSec = Math.ceil(windowMs / 1000)
-
   return async (c: Context, next: Next) => {
     const key = `ratelimit:${name}:${await keyGenerator(c)}`
-    let current: number
-    let resetAt: number // Unix 秒
-
-    const redis = tryRedis()
-
-    if (redis) {
-      // ---- Redis 计数 ----
-      // 一次 MULTI 拿齐,避免 incr 与 expire 之间进程挂掉留下**永不过期**的计数键
-      // (那个 key 会把对应 IP 永久锁在限流之外)。EXPIRE ... NX 只在无 TTL 时设置,
-      // 所以重复调用不会把窗口滑动延长。
-      const res = await redis.multi().incr(key).expire(key, windowSec, 'NX').ttl(key).exec()
-      const count = (res?.[0]?.[1] as number) ?? 1
-      const ttl = (res?.[2]?.[1] as number) ?? windowSec
-      current = count
-      resetAt = Math.floor(Date.now() / 1000) + (ttl > 0 ? ttl : windowSec)
-    } else {
-      // ---- 内存降级 ----
-      const now = Date.now()
-      sweepMemStore(memStore, now)
-      const entry = memStore.get(key)
-
-      if (!entry || now >= entry.resetAt) {
-        memStore.set(key, { count: 1, resetAt: now + windowMs })
-        current = 1
-        resetAt = Math.ceil((now + windowMs) / 1000)
-      } else {
-        entry.count += 1
-        current = entry.count
-        resetAt = Math.ceil(entry.resetAt / 1000)
-      }
-    }
+    const { current, resetAt } = await hitCounter(key, windowMs)
 
     // 设置速率限制响应头
     const remaining = Math.max(0, max - current)

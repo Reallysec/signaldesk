@@ -31,6 +31,8 @@ const h = vi.hoisted(() => {
     ticket: null as any,
     alerts: [] as any[],
     audits: [] as any[],
+    /** 写进工单 / 交接单的内容 */
+    writes: [] as any[],
   }
   const aiConfigRow = {
     id: 'cfg', tenantId: 't1', provider: 'OPENAI', isDefault: true, status: 'ACTIVE',
@@ -51,7 +53,17 @@ const h = vi.hoisted(() => {
     ticket: {
       findFirst: async () => state.ticket,
       findMany: async () => [],
-      update: async () => state.ticket,
+      update: async (args: any) => {
+        state.writes.push(args.data)
+        return state.ticket
+      },
+    },
+    onCallHandover: {
+      findFirst: async () => ({ id: 'hv1', notes: null, snapshot: {} }),
+      updateMany: async (args: any) => {
+        state.writes.push(args.data)
+        return { count: 1 }
+      },
     },
     alert: { findMany: async () => state.alerts },
     ticketRelation: { findMany: async () => [] },
@@ -107,6 +119,8 @@ vi.stubGlobal('fetch', fetchMock)
 const { callAi, callAiWithTools, createEgressMasker, maskChatMessages } = await import('../../server/services/ai')
 const { createMasker } = await import('../../server/services/soc/masking')
 const { triageTicket } = await import('../../server/services/triage')
+const { generateAiSummary } = await import('../../server/services/oncall/handover')
+const { toEnglish } = await import('../../server/lib/messages')
 const { humanizeText, humanizePrompt } = await import('../../server/services/soc/telegram/humanizer')
 const { AI_PROMPTS } = await import('../../server/services/ai-prompts')
 // 调查 Agent 是企业版模块（server/ee/），社区版源码里没有，对应用例只在企业版跑
@@ -164,6 +178,7 @@ beforeEach(() => {
   h.state.ticket = ticketWith(SPLUNK_ALERT)
   h.state.alerts = []
   h.state.audits = []
+  h.state.writes = []
 })
 
 // ============================ 统一出口 ============================
@@ -330,6 +345,29 @@ describe('调用点：POST /api/tickets/:id/closing-report', () => {
     const audit = h.state.audits.find((a) => a.operationType === 'closing_report')
     expect(audit.prompt).not.toContain(CARD)
     expect(audit.prompt).not.toContain(CARD_SPACED)
+  })
+})
+
+describe('模型返回空正文（推理模型把输出上限全花在思考上）', () => {
+  // 空串，以及只有思考、没写完的 <think>
+  it.each(['', '<think>还在想'])('报错、不覆盖已有内容，失败审计带上花掉的 token：%j', async (content) => {
+    fetchMock.mockResolvedValue(reply(content))
+    for (const path of ['ai-analyze', 'closing-report']) {
+      const res = await app.request(`/api/tickets/tk1/${path}`, { method: 'POST' })
+      expect(res.status).toBe(502)
+      expect(await res.text()).toContain('输出 Token 上限太小')
+    }
+    const err = await generateAiSummary('t1', 'hv1', { userId: 'u1', name: 'U', role: 'OPS_ADMIN' }).catch((e) => e)
+    expect(err.name).toBe('AiEmptyAnswerError')
+    expect(toEnglish(err.message)).toContain('output token limit')
+
+    expect(h.state.writes).toEqual([])
+    expect(h.state.audits.map((a) => [a.operationType, a.success, a.tokensUsed])).toEqual([
+      ['ticket_analysis', false, 3],
+      ['closing_report', false, 3],
+      ['oncall_handover', false, 3],
+    ])
+    for (const a of h.state.audits) expect(a.prompt).not.toContain(CARD)
   })
 })
 

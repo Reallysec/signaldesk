@@ -15,7 +15,7 @@ import { slaAttachQueue, aiTriageQueue } from '../lib/queue'
 import { triggerNotification } from '../services/notification'
 import { writeAuditLog } from '../services/audit'
 import { auditBeforeExport, auditRequestContext } from '../services/audit-view'
-import { getActiveAiConfig, callAi, createEgressMasker } from '../services/ai'
+import { AiEmptyAnswerError, getActiveAiConfig, callAi, createEgressMasker, requireAnswer } from '../services/ai'
 import {
   AiQuotaExceededError,
   parseGuardFeatures,
@@ -1247,7 +1247,7 @@ ticketRoutes.post('/:id/ai-analyze', async (c) => {
   const sentSystemPrompt = masker.maskText(systemPrompt)
 
   try {
-    const result = await callAi(aiConfig, systemPrompt, userPrompt, { operation: 'ticket_analysis', masker })
+    const result = requireAnswer(await callAi(aiConfig, systemPrompt, userPrompt, { operation: 'ticket_analysis', masker }))
 
     // 输出护栏：敏感词打码 + 长度上限，落库与回给前端的都是清洗后的文本
     const analyzed = sanitizeAiOutput(result.content, parseGuardFeatures(aiConfig.features)).text
@@ -1308,7 +1308,8 @@ ticketRoutes.post('/:id/ai-analyze', async (c) => {
     }
     logger.error({ err: err?.message, ticketNumber: ticket.ticketNumber }, '[AI] 工单分析失败')
 
-    // 记录失败的 AI 审计
+    // 记录失败的 AI 审计。空正文也花了 token，配额按审计里的 tokensUsed 累计，要带上
+    const empty = err instanceof AiEmptyAnswerError ? err : null
     await prisma.aIAudit.create({
       data: {
         tenantId,
@@ -1320,12 +1321,14 @@ ticketRoutes.post('/:id/ai-analyze', async (c) => {
         prompt: sentUserPrompt.slice(0, 5000),
         systemPrompt: sentSystemPrompt.slice(0, 2000),
         response: '',
-        durationMs: 0,
+        tokensUsed: empty?.tokensUsed,
+        durationMs: empty?.durationMs ?? 0,
         success: false,
         error: err.message?.slice(0, 1000),
       },
     }).catch(() => {})
 
+    if (empty) throw new HTTPException(502, { message: empty.message })
     return c.json({ success: false, message: `AI 分析失败: ${err.message}` }, 500)
   }
 })
@@ -1857,7 +1860,7 @@ ticketRoutes.post('/:id/closing-report', async (c) => {
   const masker = await createEgressMasker(tenantId)
 
   try {
-    const result = await callAi(aiConfig, systemPrompt, userPrompt, { operation: 'closing_report', masker })
+    const result = requireAnswer(await callAi(aiConfig, systemPrompt, userPrompt, { operation: 'closing_report', masker }))
     const report = sanitizeAiOutput(result.content, parseGuardFeatures(aiConfig.features)).text
 
     await prisma.aIAudit.create({
@@ -1885,6 +1888,19 @@ ticketRoutes.post('/:id/closing-report', async (c) => {
       throw new HTTPException(429, { message: err.message })
     }
     logger.error({ err: err?.message, ticketNumber: ticket.ticketNumber }, '[AI] 收尾报告生成失败')
+    if (err instanceof AiEmptyAnswerError) {
+      // 空正文也花了 token，不写审计配额就漏计
+      await prisma.aIAudit.create({
+        data: {
+          tenantId, userId: user.userId, ticketId: id,
+          operationType: 'closing_report',
+          provider: aiConfig.provider, model: aiConfig.modelParams.model,
+          prompt: masker.maskText(userPrompt).slice(0, 5000), systemPrompt: masker.maskText(systemPrompt).slice(0, 2000),
+          response: '', tokensUsed: err.tokensUsed, durationMs: err.durationMs, success: false, error: err.message,
+        },
+      }).catch(() => {})
+      throw new HTTPException(502, { message: err.message })
+    }
     throw new HTTPException(500, { message: `收尾报告生成失败: ${err.message}` })
   }
 })

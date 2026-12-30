@@ -133,6 +133,8 @@ describe('后端错误文案', () => {
       '按周轮换的值班层必须选择交接日',
       '自定义轮换的值班层必须填写每班时长',
       '同一值班层的参与者不能重复',
+      // services/ai.ts 的 AiEmptyAnswerError，由 routes/tickets.ts、routes/oncall.ts 转抛 502
+      '模型没有返回内容，可能是输出 Token 上限太小（推理模型需要更大的上限）',
     ]
     // 不是 HTTP 错误、但也收在这张表里的面向客户文案：Telegram 群消息的提示（services/soc/telegram/commands.ts）
     const CHAT_MESSAGES = ['追问请用 IP 或告警里已有的对象指代，避免写新的账号名 / 主机名（这些不会脱敏）。']

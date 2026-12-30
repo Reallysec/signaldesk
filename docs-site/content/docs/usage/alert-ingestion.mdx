@@ -44,7 +44,7 @@ Content-Type: application/json
   "title":       "机房 A 冷通道温度越限",     // 建议必给，缺失显示为 "Alert"
   "description": "3 号点位 38.2℃，阈值 35℃",
   "severity":    "HIGH",                      // 见第 4 节，缺失或认不出为 MEDIUM
-  "alertId":     "12345",                     // 缺失自动生成 ALT-<时间戳>
+  "alertId":     "12345",                     // 缺失自动生成 ALT-<时间戳>-<随机串>
   "ruleName":    "冷通道温度 > 35",           // 见第 3 节
   "hostnames":   ["crac-a-03"],               // 见第 3 节
   "category":    "暖通",                      // 用于分派规则与自动化条件
@@ -172,6 +172,9 @@ const sig = require('crypto').createHmac('sha256', secret).update(rawBody).diges
 
 单个 Webhook 有每分钟上报配额，默认 300，由 `WEBHOOK_RATE_LIMIT_PER_MIN` 调整。
 超出返回 429。建单链路每个请求都要多次读写数据库，这道闸用于防止一次告警风暴打穿数据库。
+
+密钥认证失败另按来源 IP 计数。同一 IP 每分钟失败满 200 次后，无效密钥改为返回 429，不再是 401；
+同一 IP 上密钥有效的上报不受影响。
 
 采集层也需要做收敛。告警抑制、依赖关系、恢复通知合并都应该在监控系统里完成再发送。
 一台核心交换机故障带出两百条下游告警时，那两百条不应该都变成工单。

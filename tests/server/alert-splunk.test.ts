@@ -80,7 +80,7 @@ describe('Splunk 告警解析', () => {
     })
 
     it('没有 sid 时回落 SPL- 前缀', () => {
-      expect(normalizeAlert('SPLUNK', { search_name: 'r', result: {} }).alertId).toMatch(/^SPL-\d+$/)
+      expect(normalizeAlert('SPLUNK', { search_name: 'r', result: {} }).alertId).toMatch(/^SPL-\d+-[0-9a-f]{8}$/)
     })
   })
 

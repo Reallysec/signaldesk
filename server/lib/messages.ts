@@ -128,6 +128,8 @@ export const ERROR_EN: Record<string, string> = {
   '交班人不能自己确认接班': 'The outgoing person cannot accept their own handover',
   '交接单已确认接班，不能再修改': 'This handover has already been accepted and can no longer be changed',
   '未配置可用的 AI 模型': 'No AI model is configured',
+  '模型没有返回内容，可能是输出 Token 上限太小（推理模型需要更大的上限）':
+    'The model returned no content. The output token limit may be too low (reasoning models need a higher one).',
   'AI 摘要生成失败，请稍后重试': 'Could not generate the AI summary. Try again later.',
   '分派规则不存在': 'Assignment rule not found',
   '技能匹配规则至少要填一项技能': 'A skill-match rule needs at least one skill',

@@ -8,10 +8,17 @@
  * 通用格式是对外契约 —— 外部采集层（Zabbix media type 等）按它推送，字段名改了
  * 对方就静默丢数据，必须有用例守着。
  */
-import { createHash } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import { isIP } from 'net'
-import { stableFingerprint } from './alert-correlation'
+import { deriveCorrelation, stableFingerprint } from './alert-correlation'
 import { serverLang, type Lang } from '../lib/locale'
+
+/**
+ * 来源没给编号时自己生成。
+ * why 不能只用毫秒时间戳：编号进唯一约束，同一毫秒到达的两条会撞号，后一条被当成重投，
+ * 回 200 却没入库 —— 一批主机同时失联时大部分告警就这么丢了。
+ */
+const generatedAlertId = (prefix: string) => `${prefix}-${Date.now()}-${randomUUID().slice(0, 8)}`
 
 export function normalizeAlert(provider: string, payload: any) {
   const base = {
@@ -50,7 +57,7 @@ export function normalizeAlert(provider: string, payload: any) {
       // ((tenantId, alertId) 与 (tenantId, externalAlertId, sourcePlatform)) —— 只用 sid
       // 会让同批第二条起全部撞约束。拼上结果内容的哈希：同一行重投得到同一个 ID，不同行
       // 各自独立；sid 仍是前缀，回查 Splunk 用它（results_link 里也带着）。
-      base.alertId = sid ? `${sid}-${shortHash(JSON.stringify(result))}` : `SPL-${Date.now()}`
+      base.alertId = sid ? `${sid}-${shortHash(JSON.stringify(result))}` : generatedAlertId('SPL')
       base.externalAlertId = base.alertId
       // 结果行本身是一条 notable（Incident Review 里对 notable 执行响应动作 / `| sendalert`，
       // 以及 Copilot 推送）：行里的 host 是 ES 搜索头本身，真实主机在 orig_host（ES 写 notable
@@ -119,7 +126,7 @@ export function normalizeAlert(provider: string, payload: any) {
       // Elasticsearch Watcher / Kibana Alert 格式
       const ctx = payload.ctx || payload
       const hit = ctx.payload?.hits?.hits?.[0]?._source || ctx
-      base.alertId = payload.watch_id || payload.id || `ELK-${Date.now()}`
+      base.alertId = payload.watch_id || payload.id || generatedAlertId('ELK')
       base.externalAlertId = base.alertId
       base.title = payload.metadata?.name || ctx.watch_id || 'Elasticsearch Alert'
       base.description = payload.metadata?.description || JSON.stringify(hit, null, 2)
@@ -143,18 +150,24 @@ export function normalizeAlert(provider: string, payload: any) {
 
     case 'WAZUH': {
       // Wazuh Alert 格式
-      const data = payload.data || payload
-      base.alertId = data.id || `WAZ-${Date.now()}`
+      // 原生告警顶层就有 rule，同级的 data 是解码出的字段（srcip 等），不是外层包装；
+      // 只有顶层没有 rule 时，才当作外面多包了一层 data
+      const data = payload.rule ? payload : payload.data || payload
+      // Wazuh 的 id 是「秒.日志偏移」，只在单台管理节点内唯一；拼内容哈希，多节点不撞号、重投仍相同
+      base.alertId = data.id ? `${data.id}-${shortHash(JSON.stringify(data))}` : generatedAlertId('WAZ')
       base.externalAlertId = base.alertId
       base.title = data.rule?.description || 'Wazuh Alert'
       base.description = JSON.stringify(data, null, 2)
       base.severity = mapWazuhLevel(data.rule?.level)
-      base.fingerprint = data.rule?.id ? `wazuh-${data.rule.id}` : ''
       base.sourceIps = extractArray(data.data?.srcip || data.srcip)
       base.destIps = extractArray(data.data?.dstip || data.dstip)
       base.usernames = extractArray(data.data?.srcuser || data.data?.dstuser)
       base.hostnames = extractArray(data.agent?.name)
       base.ruleName = data.rule?.description || ''
+      // 指纹要带主实体：只用规则号的话，几台主机触发同一条规则会并成一条告警，后面的主机只剩计数
+      if (data.rule?.id) {
+        base.fingerprint = `wazuh-${data.rule.id}-${deriveCorrelation(base)?.key ?? ''}`.slice(0, 255)
+      }
       base.mitreTactics = extractArray(data.rule?.mitre?.tactic)
       base.mitreTechniques = extractArray(data.rule?.mitre?.id)
       base.tags = externalTags(data.rule?.groups)
@@ -165,7 +178,7 @@ export function normalizeAlert(provider: string, payload: any) {
 
     default: {
       // 通用格式 — 直接使用 payload 字段
-      base.alertId = payload.alertId || payload.id || `ALT-${Date.now()}`
+      base.alertId = payload.alertId || payload.id || generatedAlertId('ALT')
       base.externalAlertId = payload.externalAlertId || base.alertId
       base.title = payload.title || payload.name || 'Alert'
       base.description = payload.description || payload.message || JSON.stringify(payload, null, 2)

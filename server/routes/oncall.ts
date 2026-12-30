@@ -35,6 +35,7 @@ import { partialWithoutDefaults } from '../lib/zod-update'
 import { auth, requireRoles, type AuthUser } from '../middleware/auth'
 import { writeAuditLog } from '../services/audit'
 import { isManager } from '../services/roles'
+import { AiEmptyAnswerError } from '../services/ai'
 import { AiQuotaExceededError } from '../services/ai-guardrail'
 import {
   MAX_CALENDAR_DAYS,
@@ -726,6 +727,7 @@ oncallRoutes.post('/handovers/:id/ai-summary', async (c) => {
   } catch (err) {
     if (err instanceof AiQuotaExceededError) throw new HTTPException(429, { message: err.message })
     if (err instanceof HTTPException) throw err
+    if (err instanceof AiEmptyAnswerError) throw new HTTPException(502, { message: err.message })
     throw new HTTPException(502, { message: 'AI 摘要生成失败，请稍后重试' })
   }
 })

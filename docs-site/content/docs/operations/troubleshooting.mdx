@@ -179,7 +179,7 @@ docker compose exec -T postgres psql -U signaldesk signaldesk -c \
 |---|---|---|
 | `COMMUNITY` | 未配置 token | 社区版，属正常状态 |
 | `ACTIVE` | 正常 | 无 |
-| `GRACE` | 心跳失败但在宽限期内 | 检查外网与许可证服务器可达性 |
+| `GRACE` | 心跳失败，或首次激活还没成功（连不上、节点已满），但在宽限期内 | 检查外网与许可证服务器可达性 |
 | `EXPIRED` | 已过期 | 续期。商业功能关闭，工单和数据不受影响 |
 | `REVOKED` | 已吊销 | 联系供应方 |
 | `INVALID` | 验签失败或指纹不匹配 | token 贴错，或更换过机器需重新激活 |

@@ -16,6 +16,7 @@ import { SignJWT } from 'jose'
 import { signJwt, signPreAuthJwt, signRefreshToken, sessionCookieString } from '../../server/lib/auth'
 import {
   sessionOrIpKey,
+  hasOwnRateLimit,
   rateLimiter,
   recordFailedAttempt,
   checkAccountLocked,
@@ -43,6 +44,19 @@ describe('sessionOrIpKey', () => {
       .sign(new TextEncoder().encode(process.env.JWT_SECRET))
     for (const t of [ssoState, await signRefreshToken(user), await signPreAuthJwt(user)]) {
       expect(await sessionOrIpKey(ctx(`session=${t}`))).toBe('203.0.113.9')
+    }
+  })
+})
+
+describe('hasOwnRateLimit', () => {
+  it('告警接入与 SCIM 有自己的配额，不占全站按 IP 的那一份', () => {
+    expect(hasOwnRateLimit('/api/alerts/webhook/wazuh')).toBe(true)
+    expect(hasOwnRateLimit('/api/scim/v2/Users')).toBe(true)
+  })
+
+  it('其余接口照旧受全站限流', () => {
+    for (const p of ['/api/alerts', '/api/alerts/webhooks', '/api/auth/signin', '/api/open/tickets']) {
+      expect(hasOwnRateLimit(p)).toBe(false)
     }
   })
 })

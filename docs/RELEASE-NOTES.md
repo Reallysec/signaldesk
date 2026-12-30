@@ -11,6 +11,84 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.4 — 2026-12-31
+
+Fixes alerts lost on their way in, empty AI results that replaced existing summaries, and
+online licenses that never activated.
+
+### Before you upgrade
+
+- **If your online license never activated successfully on this host,** Enterprise
+  features stop 3 days after the first start of this version, or sooner if the license
+  sets a shorter period. They come back by themselves once activation succeeds. Check
+  the license status in Settings after upgrading. Hosts that have activated before and
+  offline licenses are not affected.
+- **If you receive Wazuh alerts:** alerts are now grouped by rule and host, not by rule
+  alone. A Wazuh alert that is still active during the upgrade gets one new alert the
+  next time it fires, and the old one is not resolved automatically: close it by hand.
+- There is no database migration. To go back to 1.4.3, set
+  `APP_IMAGE_TAG=1.4.3` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### Improvements
+
+- When online activation fails, the app tries again every hour. Before, it tried again
+  only after a restart. Settings shows the reason given by the license server.
+
+### Fixes
+
+- Alerts sent without an ID are no longer dropped when several arrive in the same
+  millisecond, for example when many hosts go down at once. Before, the sender got a
+  success response but the alert was not saved.
+- Native Wazuh alerts keep their rule, level, host and MITRE details, and the same rule
+  firing on several hosts no longer ends up as a single alert.
+- `WEBHOOK_RATE_LIMIT_PER_MIN` (300 per minute by default) now takes effect. Before, a
+  limit of 200 requests per minute per IP address applied first, even if you raised it.
+- When the AI model returns no text, ticket analysis, the closing report and the
+  handover summary now show an error with the likely cause. Before, ticket analysis and
+  the handover summary replaced the existing summary with nothing. This can happen with
+  reasoning models when the output token limit is too low.
+- An online license that never activated no longer keeps Enterprise features on until
+  it expires.
+
+### Security
+
+- After 200 failed API key attempts in a minute from one IP address, requests with an
+  invalid key get 429 instead of 401. This covers alert webhooks, SCIM and the open API.
+  Valid keys from the same address keep working; a key created less than 5 seconds
+  earlier may get 429 once, so retry.
+
+<!-- zh -->
+
+修复告警接入时丢告警、AI 返回空结果时覆盖已有摘要，以及在线许可从未激活却一直可用的问题。
+
+### 升级前请注意
+
+- **如果这台主机的在线许可从未激活成功，**升级后首次启动满 3 天，企业版功能会停用；许可里设了更短的期限时，以许可为准。激活成功后会自动恢复。升级后请在设置页查看许可状态。激活过的主机和离线许可不受影响。
+- **接入了 Wazuh 告警的实例：**告警改为按“规则 + 主机”合并，以前只按规则。升级时仍活跃的 Wazuh 告警，再次触发时会新建一条；旧的那条不会自动解决，请手动关闭。
+- 本次没有数据库迁移。要退回 1.4.3，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.3`，
+  再执行 `docker compose up -d --no-deps app`。
+- **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。
+
+### 改进
+
+- 在线激活失败后，每小时自动重试；以前要重启才会再试。设置页会显示许可服务器给出的原因。
+
+### 修复
+
+- 不带编号的告警在同一毫秒到达时不再丢失，例如大批主机同时失联。以前上报方会收到成功响应，告警却没有入库。
+- Wazuh 原生告警的规则、等级、主机和 MITRE 信息不再丢失；多台主机触发同一条规则时，不再并成一条告警。
+- `WEBHOOK_RATE_LIMIT_PER_MIN`（默认每分钟 300 条）现在真正生效。以前会先被“每个 IP 每分钟 200 次”的限制拦下，调高也没用。
+- AI 模型没有返回正文时，工单分析、收尾报告和交班摘要会报错并提示可能的原因。以前工单分析和交班摘要会用空内容覆盖已有的摘要。使用推理模型且输出 Token 上限太小时，容易出现这种情况。
+- 从未激活成功的在线许可，不再能一直使用企业版功能到许可到期。
+
+### 安全
+
+- 同一 IP 每分钟 API Key 认证失败满 200 次后，无效密钥的请求返回 429，不再是 401。告警接入、SCIM 和开放 API 都适用。同一 IP 上的有效密钥不受影响；刚创建不到 5 秒的密钥可能先收到一次 429，重试即可。
+
+---
+
 ## 1.4.3 — 2026-12-27
 
 Fixes installation on hosts without internet access, where the app could not start.

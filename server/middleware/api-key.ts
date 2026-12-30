@@ -4,7 +4,7 @@ import { type Context, type Next } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { createHash, timingSafeEqual } from 'crypto'
 import { prisma } from '../lib/prisma'
-import { getClientIp } from './rate-limit'
+import { apiKeyFailuresExceeded, getClientIp, recordApiKeyFailure } from './rate-limit'
 import {
   checkApiKeyUsable,
   hashApiKey,
@@ -17,6 +17,53 @@ import {
 /** sha256(secret) 的 hex，与 WebhookConfig.secretHash 一致 */
 export function hashWebhookSecret(secret: string): string {
   return createHash('sha256').update(secret).digest('hex')
+}
+
+/** 有效凭据快照的最短刷新间隔 */
+const SNAPSHOT_TTL_MS = 5_000
+
+let snapshot: { at: number; data: ReturnType<typeof loadUsableKeys> } | null = null
+
+async function loadUsableKeys() {
+  const [keys, webhooks] = await Promise.all([
+    prisma.apiKey.findMany({
+      where: { status: 'ACTIVE', isDeleted: false },
+      select: { id: true, key: true, status: true, expiresAt: true, allowedIps: true, isDeleted: true },
+    }),
+    prisma.webhookConfig.findMany({
+      where: { status: 'ACTIVE', isDeleted: false },
+      select: { secretHash: true },
+    }),
+  ])
+  return {
+    apiKeys: new Map(keys.map((k) => [k.key, k])),
+    webhookHashes: new Set(webhooks.map((w) => w.secretHash)),
+  }
+}
+
+/**
+ * 某个 IP 认证失败次数用完后，判断这把 key 还值不值得查库。
+ *
+ * why 不直接按 IP 拒绝：NAT / 反向代理后面多个来源共用一个 IP（TRUSTED_PROXY_HOPS 没配时
+ * 所有请求都是同一个 IP），一个配错密钥的采集器或攻击者会让别人的正常告警也被拒掉。
+ * why 用快照：无效 key 不再触发逐请求查库，不管打多快，每个进程每 5 秒最多刷新一次。
+ * 代价：该 IP 超限期间，刚创建不到 5 秒的 key 可能先收到 429，重试即可。
+ * 快照只决定要不要继续，放行的请求仍走下面的完整认证，吊销照样立即生效。
+ */
+async function isKnownKey(keyHash: string, clientIp: string | null): Promise<boolean> {
+  const now = Date.now()
+  if (!snapshot || now - snapshot.at >= SNAPSHOT_TTL_MS) snapshot = { at: now, data: loadUsableKeys() }
+  const current = snapshot
+  try {
+    const { apiKeys, webhookHashes } = await current.data
+    const record = apiKeys.get(keyHash)
+    if (record) return checkApiKeyUsable(record, new Date(), clientIp) === null
+    return webhookHashes.has(keyHash)
+  } catch (err) {
+    // 加载失败不缓存，下个请求重试
+    if (snapshot === current) snapshot = null
+    throw err
+  }
 }
 
 /**
@@ -47,6 +94,19 @@ export const apiKeyAuth = () => {
 
     const keyHash = hashApiKey(rawKey)
     const clientIp = getClientIp(c)
+    const knownIp = clientIp === 'unknown' ? null : clientIp
+
+    // 告警接入与 SCIM 不走全站按 IP 限流（见 hasOwnRateLimit），无效 key 由这里拦
+    if ((await apiKeyFailuresExceeded(clientIp)) && !(await isKnownKey(keyHash, knownIp))) {
+      // 直接返回而不是抛 HTTPException：errorHandler 会给 429 记带堆栈的 error，被刷时日志会爆
+      return c.json(
+        {
+          success: false,
+          error: { code: 'RATE_LIMIT', message: 'API Key 认证失败次数过多，请检查 Key 是否正确，稍后再试' },
+        },
+        429
+      )
+    }
 
     // ---- 1) 新体系:ApiKey 表 ----------------------------------------------
     // why 这里**不判**商业特征:签发入口(routes/api-keys.ts)已经由 requireFeature
@@ -71,8 +131,9 @@ export const apiKeyAuth = () => {
 
       // safeHashEqual 兜住哈希碰撞(理论上不存在)与将来可能出现的历史明文数据
       if (record && safeHashEqual(record.key, keyHash)) {
-        const rejection = checkApiKeyUsable(record, new Date(), clientIp === 'unknown' ? null : clientIp)
+        const rejection = checkApiKeyUsable(record, new Date(), knownIp)
         if (rejection) {
+          await recordApiKeyFailure(clientIp)
           // 过期只在这里顺手回写状态,让界面能显示 EXPIRED;判定本身不依赖这次写入,
           // 所以写失败也不影响「过期立即生效」。
           if (rejection === 'EXPIRED' && record.status === 'ACTIVE') {
@@ -127,6 +188,7 @@ export const apiKeyAuth = () => {
     const matched = candidate && safeCompare(candidate.secret, rawKey) ? candidate : null
 
     if (!matched) {
+      await recordApiKeyFailure(clientIp)
       throw new HTTPException(401, { message: 'API Key 无效或已停用' })
     }
 

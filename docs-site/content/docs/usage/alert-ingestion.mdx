@@ -131,6 +131,27 @@ Content-Type: application/json
 报文自带的 `source:*`、`sd_class:*` 标签会被丢弃。多值时须全部为 `ops`；报文带安全特征时即使声明了 ops 仍按安全处理。
 同指纹后续上报的严重度只升不降，安全标签只增不减。
 
+ELK Watcher 的合并与恢复：
+
+- 报文只涉及一台主机：按 `watch_id` + 主机合并，每台主机各自成告警。想要这种效果，给 Watcher 的 webhook 动作加 `foreach`。
+- 一份报文带多台主机：按 `watch_id` 合并成一条，全部主机列在描述里，后来新增的主机写进工单时间线。
+  维护窗口与按主机的静默只比对第一台。
+- 恢复报文带主机（`host.name` 等）：只恢复这些主机；规则级的那条要全部主机都恢复才关。
+- 恢复报文不带主机：恢复这个 watch 名下的全部活跃告警。报文里只能有 `watch_id`、`status`、`execution_time`、`metadata`、
+  `severity`、`sd_class` 这类字段，或查询结果为空的 `ctx`；有不认识的字段时，不会关闭各主机自己的告警。
+
+Watcher webhook 动作的 `body` 建议这样写（在 Elasticsearch 8.17 上实测过；加不加 `foreach` 都用这一份）：
+
+```text
+{"watch_id":"{{ctx.watch_id}}","severity":"high","metadata":{"name":"{{ctx.metadata.name}}"},
+ "ctx":{"execution_time":"{{ctx.execution_time}}","payload":{{#toJson}}ctx.payload{{/toJson}}}}
+```
+
+每台主机各自成告警时，在动作上加 `"foreach": "ctx.payload.hits.hits"`。
+
+建议在 Watcher 报文里带上 `"execution_time": "{{ctx.execution_time}}"`，
+SignalDesk 据此区分网络重试和再次触发；不带也不会丢告警，只是告警处置后的重试会另建一条。
+
 维护窗口 / 静默的结束摘要每 5 分钟巡检一次，只回看最近 8 天内结束的规则；后台 worker 停机超过 8 天会丢失这期间的摘要。
 ## 4. 严重度与工单优先级
 

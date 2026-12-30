@@ -195,6 +195,113 @@ describe.skipIf(!hasDb)('#1 工单结案连带处置告警，复发建新单', (
     expect(third).toMatchObject({ deduplicated: true, id: second.alertId, ticketId: second.ticketId })
   })
 
+  it.each([
+    ['不带执行信息', () => ({})],
+    ['带执行时间', (n: number) => ({ ctx: { execution_time: `2026-12-30T10:0${n}:00Z` } })],
+  ])('ELK Watcher（%s）：处置后同一 watch 再次触发，建新告警与新工单', async (name, extra) => {
+    const send = async (n: number) => {
+      const res = await app.request('/webhook/elk', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ watch_id: `${tenantId}-${name}`, severity: 'high', ...extra(n) }),
+      })
+      return { status: res.status, data: (await res.json()).data }
+    }
+    const first = await send(1)
+    expect(first.status).toBe(201)
+    // 未处置时再次触发：并进同一条
+    expect((await send(2)).data).toMatchObject({ deduplicated: true, id: first.data.alertId })
+
+    await resolve(first.data.ticketId)
+    const again = await send(3)
+    expect(again.status).toBe(201)
+    expect(again.data.ticketId).not.toBe(first.data.ticketId)
+
+    // 同一次执行在处置后重投：能认出来的回 duplicate，不再建单
+    if (name === '带执行时间') {
+      await resolve(again.data.ticketId)
+      expect(await send(3)).toMatchObject({ status: 200, data: { duplicate: true, id: again.data.alertId } })
+    }
+  })
+
+  describe('ELK Watcher 命中多台主机', () => {
+    const elk = async (watch: string, hosts: string[], over: Record<string, unknown> = {}) => {
+      const res = await app.request('/webhook/elk', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          watch_id: `${tenantId}-${watch}`,
+          sd_class: 'ops',
+          severity: 'high',
+          metadata: { name: watch },
+          ctx: { payload: { hits: { hits: hosts.map((name) => ({ _source: { host: { name } } })) } } },
+          ...over,
+        }),
+      })
+      return (await res.json()).data
+    }
+    const recover = (watch: string, hosts: string[]) => elk(watch, hosts, { status: 'resolved' })
+    const statusOf = async (id: string) => (await prisma.alert.findUnique({ where: { id } })).status
+
+    it('各主机各建告警；带主机的恢复只恢复那台，不带主机的恢复整条规则，且不误伤名字相近的规则', async () => {
+      const a = await elk('multi_w', ['mh-a'])
+      const b = await elk('multi_w', ['mh-b'])
+      const c = await elk('multi_w', ['mh-c'])
+      // 前缀相同、以及 LIKE 里 _ 会当通配符的两种相近名字
+      const near = await elk('multi_w-2', ['mh-d'])
+      const wild = await elk('multiXw', ['mh-e'])
+      expect(new Set([a, b, c, near, wild].map((x) => x.ticketId)).size).toBe(5)
+
+      expect(await recover('multi_w', ['mh-a'])).toMatchObject({ recovered: true, alertId: a.alertId })
+      expect(await statusOf(a.alertId)).toBe('RESOLVED')
+      expect(await statusOf(b.alertId)).toBe('NEW')
+
+      expect(await recover('multi_w', [])).toMatchObject({ recovery: true, recovered: true })
+      expect(await statusOf(b.alertId)).toBe('RESOLVED')
+      expect(await statusOf(c.alertId)).toBe('RESOLVED')
+      expect(await statusOf(near.alertId)).toBe('NEW')
+      expect(await statusOf(wild.alertId)).toBe('NEW')
+      expect(await recover('multi_w', [])).toEqual({ recovery: true, recovered: false })
+    })
+
+    it('恢复报文覆盖了全部主机时，规则级告警也恢复', async () => {
+      const a = await elk('cover', ['cv-a', 'cv-b'])
+      expect(await recover('cover', ['cv-b', 'cv-a'])).toMatchObject({ recovered: true, alertId: a.alertId })
+    })
+
+    it('恢复报文里有认不出的字段（可能是主机）时，不关其他主机的告警', async () => {
+      const a = await elk('odd', ['od-a'])
+      for (const over of [
+        { ctx: undefined, host: 'od-z' },
+        { ctx: { hostname: 'od-z' } },
+        { ctx: { payload: { hits: { hits: [{ _source: { agent: { name: 'od-z' } } }] } } } },
+      ]) {
+        expect(await elk('odd', [], { status: 'resolved', ...over })).toEqual({ recovery: true, recovered: false })
+      }
+      expect(await statusOf(a.alertId)).toBe('NEW')
+      // 最简报文：只有规则号与状态，确定不带主机
+      expect(await elk('odd', [], { status: 'resolved', ctx: undefined })).toMatchObject({ recovered: true })
+    })
+
+    it('一份报文多台主机：再次触发新增的主机写进工单时间线，没有新增就不写', async () => {
+      const first = await elk('batch', ['bt-a', 'bt-b'])
+      const added = async () =>
+        (await prisma.ticketTimeline.findMany({ where: { ticketId: first.ticketId, action: 'ALERT_ENTITIES_ADDED' } }))
+          .map((t: any) => t.description)
+      expect(await elk('batch', ['bt-b', 'bt-a'])).toMatchObject({ deduplicated: true, id: first.alertId })
+      expect(await added()).toEqual([])
+      await elk('batch', ['bt-a', 'bt-b', 'bt-c'])
+      expect(await added()).toEqual([expect.stringMatching(/bt-c/)])
+      expect((await added())[0]).not.toContain('bt-a')
+
+      // 恢复没覆盖全部主机时，还有别的主机没恢复，整条告警不能关
+      expect(await recover('batch', ['bt-a'])).toEqual({ recovery: true, recovered: false })
+      expect(await recover('batch', ['bt-a', 'bt-b'])).toEqual({ recovery: true, recovered: false })
+      expect(await statusOf(first.alertId)).toBe('NEW')
+      expect(await recover('batch', [])).toMatchObject({ recovered: true, alertId: first.alertId })
+    })
+  })
+
   it('重开工单：连带处置的告警翻回 NEW 并清掉 resolvedAt，之后同指纹并回这张单', async () => {
     const first = (await (await post(fire('reopen'))).json()).data
     await resolve(first.ticketId)

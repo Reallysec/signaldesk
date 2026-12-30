@@ -20,6 +20,59 @@ import { serverLang, type Lang } from '../lib/locale'
  */
 const generatedAlertId = (prefix: string) => `${prefix}-${Date.now()}-${randomUUID().slice(0, 8)}`
 
+/** 一条 ELK 命中（_source）里的实体 */
+const elkHitEntities = (hit: any) => ({
+  sourceIps: extractArray(hit?.source?.ip || hit?.src_ip),
+  destIps: extractArray(hit?.destination?.ip || hit?.dest_ip),
+  usernames: extractArray(hit?.user?.name),
+  hostnames: extractArray(hit?.host?.name),
+})
+
+/** 一份 ELK 报文涉及的全部主实体（主机名优先，没有退到 IP / 用户），去重；一次执行可能命中多台主机 */
+export function elkEntities(payload: any): string[] {
+  const keys = elkSources(payload).map((s) => deriveCorrelation(elkHitEntities(s))?.key)
+  return [...new Set(keys.filter((k): k is string => !!k))]
+}
+
+/**
+ * 全部命中的 _source。Watcher 用 foreach 逐条发送时，ctx.payload 直接就是单条命中，没有 hits 这一层；
+ * 都没有时，报文（或 ctx）本身就是事件
+ */
+function elkSources(payload: any): any[] {
+  const ctx = payload?.ctx || payload
+  const hits = ctx?.payload?.hits?.hits
+  const sources = (Array.isArray(hits) ? hits : [ctx?.payload]).map((h: any) => h?._source).filter(Boolean)
+  return sources.length ? sources : [ctx]
+}
+
+/** 已知不含主机信息的字段（Watcher 自带的执行信息、恢复与分类标记） */
+const ELK_HOSTLESS_KEYS = new Set([
+  'watch_id', 'id', 'execution_time', 'trigger', 'metadata', 'severity', 'status', 'event_type', 'sd_event_type',
+  'sd_class', 'ctx', 'payload',
+])
+
+/**
+ * 能确定这份 ELK 报文不带任何主机：只有已知字段，且查询没有命中。
+ * why 用白名单：不带主机的恢复会关掉整个 watch 的告警。报文是用户自己写的模板，主机可能放在我们不认识的
+ * 字段里（host、agent.name…），认不出就当「没有主机」会把还在告警的其他主机一起关掉
+ */
+export function isElkHostless(payload: any): boolean {
+  const known = (o: any) => Object.keys(o ?? {}).every((k) => ELK_HOSTLESS_KEYS.has(k))
+  const ctx = payload?.ctx || payload
+  const hits = ctx?.payload?.hits?.hits
+  return known(payload) && known(ctx) && (ctx?.payload === undefined || (Array.isArray(hits) && hits.length === 0))
+}
+
+/** 某个 watch 在某个实体上的指纹。分隔符用 ::，不带主机的恢复事件要按「watch_id::」找回名下告警 */
+export const elkFingerprint = (watchId: string, entity: string) => `${watchId}::${entity}`.slice(0, 255)
+
+/** 描述与时间线里最多列出的实体数，完整内容在原始报文里 */
+const ENTITY_LIST_MAX = 50
+export const listEntities = (names: string[]) =>
+  names.slice(0, ENTITY_LIST_MAX).join(', ') + (names.length > ENTITY_LIST_MAX ? ' …' : '')
+/** 告警描述最前面的对象名单；工单描述里要剥掉它、改成转义过的列表行 */
+const entitiesPrefix = (names: string[]) => (names.length > 1 ? `[${names.length}] ${listEntities(names)}\n\n` : '')
+
 export function normalizeAlert(provider: string, payload: any) {
   const base = {
     provider,
@@ -45,6 +98,8 @@ export function normalizeAlert(provider: string, payload: any) {
     siemRef: null as SiemRef | null,
     /** 回源平台查原始结果的链接（Splunk results_link）；工单描述把它做成可点的链接 */
     externalLink: '',
+    /** 一份报文涉及的全部对象（目前只有 ELK，多于一个时才填） */
+    affected: [] as string[],
   }
 
   switch (provider) {
@@ -125,17 +180,36 @@ export function normalizeAlert(provider: string, payload: any) {
     case 'ELASTICSEARCH': {
       // Elasticsearch Watcher / Kibana Alert 格式
       const ctx = payload.ctx || payload
-      const hit = ctx.payload?.hits?.hits?.[0]?._source || ctx
-      base.alertId = payload.watch_id || payload.id || generatedAlertId('ELK')
+      const hit = elkSources(payload)[0]
+      // watch_id 是规则号，每次触发都一样，不能单独当编号：告警处置后同一 watch 再触发，会撞唯一约束、
+      // 被当成重投丢掉。报文是用户自己写的模板，带了执行时间才能用内容哈希区分「重投」和「又触发一次」；
+      // 没带时两者内容一样，用随机串 —— 宁可重复，不能丢告警。
+      // 不认 ctx.id：ctx 可能直接放事件文档，那里的 id 是固定的实体编号
+      const executed = ctx.execution_time || ctx.trigger?.triggered_time || payload.execution_time
+      base.alertId = !payload.watch_id
+        ? payload.id || generatedAlertId('ELK')
+        : executed
+          ? `${payload.watch_id}-${shortHash(JSON.stringify(payload))}`
+          : generatedAlertId(payload.watch_id)
       base.externalAlertId = base.alertId
       base.title = payload.metadata?.name || ctx.watch_id || 'Elasticsearch Alert'
       base.description = payload.metadata?.description || JSON.stringify(hit, null, 2)
       base.severity = mapGenericSeverity(payload.severity || payload.metadata?.severity)
-      base.fingerprint = payload.watch_id || ''
-      base.sourceIps = extractArray(hit?.source?.ip || hit?.src_ip)
-      base.destIps = extractArray(hit?.destination?.ip || hit?.dest_ip)
-      base.usernames = extractArray(hit?.user?.name)
-      base.hostnames = extractArray(hit?.host?.name)
+      // 只涉及一台主机的按「规则 + 主机」合并，否则后面的主机只剩计数。一份报文带多台的仍按规则合并：
+      // 命中名单每次都可能变，按名单算指纹会每次都建新单；全部主机列在描述里，后来新增的写进工单时间线。
+      // hostnames 仍只放第一台：维护窗口是任一主机命中就整条压制，全放进去会连累没在维护的主机
+      const entities = elkEntities(payload)
+      base.fingerprint = !payload.watch_id
+        ? ''
+        : entities.length === 1
+          ? elkFingerprint(payload.watch_id, entities[0])
+          : String(payload.watch_id)
+      if (entities.length > 1) {
+        base.affected = entities
+        base.description = entitiesPrefix(entities) + base.description
+      }
+      // 取第一条带实体的命中：第一条可能没有主机，照它取会和指纹里的主机对不上
+      Object.assign(base, elkHitEntities(elkSources(payload).find((s) => deriveCorrelation(elkHitEntities(s))) ?? hit))
       base.ruleName = payload.metadata?.name || ''
       // 与 Splunk 同一套：ELK 默认按安全告警处理；Elastic Security 检测规则（signal / kibana.alert.rule.*）
       // 一定是安全；普通 Watcher 运维告警要在报文里声明 sd_class="ops" 才算运维（见 alert-policy.ts isSecurityAlert）
@@ -563,6 +637,9 @@ export function buildTicketDescription(
   if (alert.destIps.length) lines.push(`- **${t('目标 IP', 'Destination IP')}**: ${list(alert.destIps)}`)
   if (alert.usernames.length) lines.push(`- **${t('用户名', 'User')}**: ${list(alert.usernames)}`)
   if (alert.hostnames.length) lines.push(`- **${t('主机名', 'Host')}**: ${list(alert.hostnames)}`)
+  if (alert.affected.length) {
+    lines.push(`- **${t('涉及对象', 'Affected')} (${alert.affected.length})**: ${mdInline(listEntities(alert.affected))}`)
+  }
   const link = alert.externalLink ? markdownUrl(alert.externalLink) : null
   if (link) lines.push(`- **Splunk**: [${t('在 Splunk 中查看', 'View in Splunk')}](${link})`)
 
@@ -576,7 +653,7 @@ export function buildTicketDescription(
 
   // 告警描述 = [报告 + 分隔线 +] 原始事件 [+ 「Splunk: 链接」]。报告已经在最前面、链接已经进了
   // 上面的列表，这里只剩原始事件
-  let rest = alert.description
+  let rest = alert.description.slice(entitiesPrefix(alert.affected).length)
   const linkSuffix = alert.externalLink ? `\n\nSplunk: ${alert.externalLink}` : ''
   if (linkSuffix && rest.endsWith(linkSuffix)) rest = rest.slice(0, -linkSuffix.length)
   if (alert.report && rest.startsWith(alert.report)) {

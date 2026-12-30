@@ -11,6 +11,73 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.5 — 2026-12-31
+
+Fixes Elasticsearch Watcher alerts that were lost when a rule fired again, or that showed only the first of several hosts.
+
+### Before you upgrade
+
+These points only matter if you receive alerts from Elasticsearch Watcher (`/elk`).
+
+- **Expect more alerts and tickets if one rule covers several hosts.** Hosts sent one at
+  a time now get one alert each. Before, they were merged into a single alert.
+- **Set up silences that use the rule's fingerprint again.** The fingerprint of a
+  single-host alert now includes the host, so a silence on the `watch_id` alone no longer
+  matches it. Use the rule name or the new fingerprint.
+- **Check your recovery messages.** One without a host resolves the alerts of every host
+  under that rule only if all its fields are known to SignalDesk. The list is in the
+  alert ingestion guide.
+- An Elasticsearch alert that is still active during the upgrade may get one new alert the
+  next time it fires. Close the old one by hand if it does not resolve.
+- There is no database migration. To go back to 1.4.4, set
+  `APP_IMAGE_TAG=1.4.4` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### Improvements
+
+- When one message lists several hosts, the ticket shows all of them, up to 50. Hosts that
+  appear in later messages are added to the ticket timeline.
+- The alert ingestion guide has a Watcher message template tested with Elasticsearch 8.17.
+- The download is about 20% smaller (339 MB instead of 426 MB).
+
+### Fixes
+
+- A Watcher rule that fires again after its alert was handled now creates a new alert.
+  Before, the sender got a success response but the alert was not saved.
+- Hosts are recognised when the Watcher action uses `foreach`.
+- When one host recovers, the alerts of other hosts under the same rule stay open.
+
+<!-- zh -->
+
+修复 Elasticsearch Watcher 告警的两个问题：同一规则再次触发时丢告警，命中多台主机时只显示第一台。
+
+### 升级前请注意
+
+以下几点只影响接入了 Elasticsearch Watcher 告警（`/elk`）的实例。
+
+- **同一规则覆盖多台主机时，告警和工单会变多。**逐台发送的主机现在各自生成告警，以前会并成一条。
+- **按规则指纹设置的静默需要重设。**单台主机的告警指纹现在包含主机，只填 `watch_id` 的静默不再匹配。请改用规则名或新指纹。
+- **请检查恢复报文。**不带主机的恢复报文，只有全部字段都是 SignalDesk 认识的，才会恢复该规则下所有主机的告警。字段清单见告警接入文档。
+- 升级时仍活跃的 Elasticsearch 告警，再次触发时可能会新建一条；旧的那条如果没有自动解决，请手动关闭。
+- 本次没有数据库迁移。要退回 1.4.4，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.4`，
+  再执行 `docker compose up -d --no-deps app`。
+- **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。
+
+### 改进
+
+- 一份报文带多台主机时，工单会列出全部主机，最多 50 台；后续报文里新出现的主机会写进工单时间线。
+- 告警接入文档新增 Watcher 报文模板，已在 Elasticsearch 8.17 上实测。
+- 安装包小了约 20%，从 426 MB 降到 339 MB。
+
+### 修复
+
+- 告警处置后，同一条 Watcher 规则再次触发会新建告警。以前上报方会收到成功响应，告警却没有入库。
+- Watcher 动作使用 `foreach` 时，现在能认出主机。
+- 一台主机恢复时，不再把同一规则下其他主机的告警一起关掉。
+
+---
+
 ## 1.4.4 — 2026-12-31
 
 Fixes alerts lost on their way in, empty AI results that replaced existing summaries, and

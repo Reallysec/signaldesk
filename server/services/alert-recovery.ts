@@ -21,7 +21,7 @@ import { eventBus } from '../lib/event-bus'
 import { ACTIVE_ALERT_STATUSES, ALERT_RECOVERY_RESOLVER } from './alert-status'
 import { allAlertsRecovered, isOpsCategory, isSecurityAlert, pathToResolved, providerOfStored } from './alert-policy'
 import { loadAlertPolicy } from './alert-suppression'
-import { toSourcePlatform } from './alert-normalize'
+import { elkEntities, elkFingerprint, isElkHostless, toSourcePlatform } from './alert-normalize'
 import { changeTicketStatus } from './ticket-lifecycle'
 import { TERMINAL_STATUSES, type TicketStatus } from './ticket-state-machine'
 
@@ -116,6 +116,50 @@ export async function applyRecovery(
     return false
   })
   return { recovered: true, alertId: alert.id, ticketId: alert.ticketId, ticketNumber: alert.ticketNumber, ticketResolved }
+}
+
+/**
+ * ELK Watcher 的恢复事件：同一 watch 名下可能有多条告警（每台主机一条，或一份报文多台主机的规则级一条）。
+ *  - 确定不带主机（条件解除后查询没有命中，最常见）：整个 watch 都恢复了，名下活跃告警全部恢复
+ *  - 带主机：只恢复这些主机；规则级那条要最近一次涉及的主机全被覆盖才恢复，否则还有主机没好
+ *  - 有认不出的内容：只动同样认不出主机的规则级告警，不碰各主机自己的
+ */
+export async function applyElkRecovery(
+  tenantId: string,
+  watchId: string,
+  payload: unknown,
+  provider: string,
+  ingestKeyId: string | null
+): Promise<RecoveryResult> {
+  const entities = elkEntities(payload)
+  const fingerprints = entities.map((e) => elkFingerprint(watchId, e))
+  const wholeWatch = isElkHostless(payload)
+  const ruleLevel = await prisma.alert.findFirst({
+    where: { tenantId, sourcePlatform: 'ELK', status: { in: [...ACTIVE_ALERT_STATUSES] }, fingerprint: watchId },
+    select: { rawPayload: true },
+  })
+  if (ruleLevel) {
+    const covers = elkEntities(ruleLevel.rawPayload)
+    const covered = covers.length ? covers.every((e) => entities.includes(e)) : entities.length === 0
+    if (wholeWatch || covered) fingerprints.push(watchId)
+  }
+  if (wholeWatch) {
+    const prefix = elkFingerprint(watchId, '')
+    const active = await prisma.alert.findMany({
+      where: { tenantId, sourcePlatform: 'ELK', status: { in: [...ACTIVE_ALERT_STATUSES] }, fingerprint: { startsWith: prefix } },
+      select: { fingerprint: true },
+    })
+    // 再比一次前缀：startsWith 走 LIKE，watch_id 里的 _ 会被当成通配符，误伤名字相近的规则
+    fingerprints.push(...active.map((a) => a.fingerprint).filter((f) => f.startsWith(prefix)))
+  }
+
+  // 逐条恢复：凭据、安全告警等校验每条各做一遍；工单在最后一条恢复时才会自动解决
+  let result: RecoveryResult = { recovered: false }
+  for (const fp of fingerprints) {
+    const r = await applyRecovery(tenantId, fp, provider, ingestKeyId)
+    if (r.recovered && (!result.recovered || r.ticketResolved)) result = r
+  }
+  return result
 }
 
 async function ticketAlertsRecovered(tenantId: string, ticketId: string, opsSources: string[]): Promise<boolean> {

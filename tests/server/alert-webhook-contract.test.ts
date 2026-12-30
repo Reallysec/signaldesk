@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Anhui Reallysec Information Technology Ltd.
 import { describe, it, expect, vi } from 'vitest'
-import { normalizeAlert } from '../../server/services/alert-normalize'
+import { buildTicketDescription, normalizeAlert } from '../../server/services/alert-normalize'
 
 /**
  * 通用格式告警上报的**对外契约**。
@@ -210,6 +210,94 @@ describe('不带编号的告警', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('ELK Watcher 的告警编号', () => {
+  // watch_id 是规则号，每次触发都一样；拿它当编号，处置后再触发会被当成重投丢掉
+  const id = (over: Record<string, unknown> = {}) => normalizeAlert('ELK', { watch_id: 'cpu-high', ...over }).alertId
+
+  it('报文不带执行信息：每次触发各有各的编号，指纹仍是 watch_id', () => {
+    expect(id()).toMatch(/^cpu-high-/)
+    expect(id()).not.toBe(id())
+    expect(normalizeAlert('ELK', { watch_id: 'cpu-high' }).fingerprint).toBe('cpu-high')
+  })
+
+  it.each([
+    ['ctx.execution_time', (v: string) => ({ ctx: { execution_time: v } })],
+    ['ctx.trigger.triggered_time', (v: string) => ({ ctx: { trigger: { triggered_time: v } } })],
+    ['顶层 execution_time', (v: string) => ({ execution_time: v })],
+  ])('带 %s：同一次执行重投编号不变，下一次执行换编号', (_name, body) => {
+    expect(id(body('2026-12-30T10:00:00Z'))).toBe(id(body('2026-12-30T10:00:00Z')))
+    expect(id(body('2026-12-30T10:00:00Z'))).not.toBe(id(body('2026-12-30T10:05:00Z')))
+  })
+
+  it('ctx 里的 id 不算执行标识：ctx 可能直接放事件文档，id 是固定的实体编号', () => {
+    const body = { ctx: { id: 'host-42', host: { name: 'web-01' } } }
+    expect(id(body)).not.toBe(id(body))
+  })
+
+  it('没有 watch_id 时，id 照旧当事件编号', () => {
+    expect(normalizeAlert('ELK', { id: 'evt-1' }).alertId).toBe('evt-1')
+  })
+})
+
+describe('ELK Watcher 命中多台主机', () => {
+  const hits = (...hosts: string[]) => ({
+    watch_id: 'cpu-high',
+    ctx: { payload: { hits: { hits: hosts.map((name) => ({ _source: { host: { name } } })) } } },
+  })
+  const fp = (...hosts: string[]) => normalizeAlert('ELK', hits(...hosts)).fingerprint
+
+  it('每份报文一台主机：同主机合并，不同主机各自成告警', () => {
+    expect(fp('web-01')).toBe('cpu-high::web-01')
+    expect(fp('web-01', 'web-01')).toBe(fp('web-01'))
+    expect(fp('web-01')).not.toBe(fp('web-02'))
+  })
+
+  it('一份报文多台主机：按规则合并，描述里列出全部主机', () => {
+    const a = normalizeAlert('ELK', hits('web-01', 'web-02', 'web-03'))
+    expect(a.fingerprint).toBe('cpu-high')
+    expect(a.description).toContain('web-01, web-02, web-03')
+    // 主机字段只放第一台：维护窗口是「任一主机命中就整条压制」，全放进去会让一台在维护、其余也被静默
+    expect(a.hostnames).toEqual(['web-01'])
+  })
+
+  it('工单描述：主机名单转义后单列一行，原始事件仍是 JSON 代码块', () => {
+    const md = buildTicketDescription(normalizeAlert('ELK', hits('web-01', '[点我](http://evil.test)')), 'zh')
+    expect(md).toContain('- **涉及对象 (2)**: web-01, \\[点我\\](http://evil.test)')
+    expect(md).toContain('```json')
+    expect(md.match(/涉及对象/g)).toHaveLength(1)
+  })
+
+  it('第一条命中没有主机时，主机字段取带主机的那条，与指纹一致', () => {
+    const a = normalizeAlert('ELK', {
+      watch_id: 'w',
+      ctx: { payload: { hits: { hits: [{ _source: { message: 'x' } }, { _source: { host: { name: 'web-09' } } }] } } },
+    })
+    expect(a.fingerprint).toBe('w::web-09')
+    expect(a.hostnames).toEqual(['web-09'])
+  })
+
+  it('foreach 逐条发送：ctx.payload 就是单条命中，主机、时间与描述都取自它', () => {
+    // Elasticsearch 8.17 的 Watcher 实际发出的结构
+    const a = normalizeAlert('ELK', {
+      watch_id: 'w',
+      ctx: {
+        execution_time: '2026-12-30T20:05:07.072Z',
+        payload: { _index: 'logs', _id: 'x', _source: { '@timestamp': '2026-12-30T20:05:06.981Z', host: { name: 'web-01' } } },
+      },
+    })
+    expect(a.fingerprint).toBe('w::web-01')
+    expect(a.hostnames).toEqual(['web-01'])
+    expect(a.alertTime.toISOString()).toBe('2026-12-30T20:05:06.981Z')
+    expect(JSON.parse(a.description)).toEqual({ '@timestamp': '2026-12-30T20:05:06.981Z', host: { name: 'web-01' } })
+  })
+
+  it('没有主机时退到源 IP，什么都没有时按规则合并', () => {
+    const ip = { watch_id: 'w', ctx: { payload: { hits: { hits: [{ _source: { source: { ip: '10.0.0.1' } } }] } } } }
+    expect(normalizeAlert('ELK', ip).fingerprint).toBe('w::10.0.0.1')
+    expect(normalizeAlert('ELK', { watch_id: 'w' }).fingerprint).toBe('w')
   })
 })
 

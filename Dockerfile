@@ -52,6 +52,25 @@ RUN --mount=type=cache,id=npm-prod,target=/root/.npm \
 # runtime uses the exact same engines that were built against.
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+# 删掉运行时没人读的文件，镜像从 198 MB 降到 111 MB（压缩后）。容器里只跑服务端、seed 和 prisma migrate deploy / resolve：
+#   - source map、类型声明；
+#   - Prisma 给其他运行环境和数据库准备的引擎。查询只用 .prisma/client 里的那份引擎加 runtime/library.js，
+#     迁移只用 @prisma/engines 里的 schema-engine；prisma generate / studio 在镜像里因此不可用。
+#     迁移命令启动时也要求 @prisma/engines 里有查询引擎，缺了会联网下载，所以换成指向同一份的软链接；
+#   - react-start 带进来的构建工具（产物已经打好，运行时不加载）。
+# 升级 Prisma 大版本后要复核这份清单；build-release.sh 会断网跑一次迁移和一次查询来把关。
+RUN find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -delete \
+ && rm -rf node_modules/@prisma/client/runtime/query_* \
+           node_modules/@prisma/client/runtime/binary.* \
+           node_modules/@prisma/client/runtime/react-native.* \
+           node_modules/prisma/libquery_engine-* \
+           node_modules/prisma/build/query_* \
+           node_modules/prisma/prisma-client \
+           node_modules/@tanstack/start-plugin-core \
+           node_modules/prettier \
+ && for f in node_modules/@prisma/engines/libquery_engine-*; do \
+      cmp "$f" "node_modules/.prisma/client/${f##*/}" && ln -sf "../../.prisma/client/${f##*/}" "$f" || exit 1; \
+    done
 
 # ─────────────────────────────────────────────────────────────
 #  updater 侧车（docker build --target updater）—— 后台「立即安装」的执行端

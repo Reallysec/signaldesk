@@ -44,7 +44,7 @@ export interface Correlation {
  * 源 IP 次之（攻击者视角），用户名再次；目标 IP 兜底。
  * 取第一个非空数组的首个元素；全空返回 null（无法关联，只能各自建单）。
  */
-export function deriveCorrelation(a: CorrelatableAlert): Correlation | null {
+export function deriveCorrelation(a: Pick<CorrelatableAlert, CorrelationField>): Correlation | null {
   for (const field of CORRELATION_FIELDS) {
     const arr = a[field]
     const key = arr?.find((v) => v && v.trim())

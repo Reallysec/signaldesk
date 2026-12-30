@@ -24,7 +24,9 @@ import {
 } from '../services/alert-correlation'
 import {
   buildTicketDescription,
+  elkEntities,
   legacySiemRefs,
+  listEntities,
   MAX_SIEM_REFS,
   normalizeAlert,
   siemRefKey,
@@ -67,7 +69,7 @@ import {
   decideOrAllow,
   loadSuppressionContext,
 } from '../services/alert-suppression'
-import { applyRecovery } from '../services/alert-recovery'
+import { applyElkRecovery, applyRecovery } from '../services/alert-recovery'
 import { stripNul } from '../lib/nul-bytes'
 import { capDepth } from '../lib/json-depth'
 
@@ -484,7 +486,10 @@ webhookRoutes.post('/:provider', async (c) => {
     if (!explicitFingerprint && !alertData.ruleName.trim()) {
       throw new HTTPException(400, { message: '恢复事件必须带指纹或规则名' })
     }
-    const result = await applyRecovery(tenantId, alertData.fingerprint, provider, ingestKeyId)
+    const result =
+      toSourcePlatform(provider) === 'ELK' && payload.watch_id
+        ? await applyElkRecovery(tenantId, String(payload.watch_id), payload, provider, ingestKeyId)
+        : await applyRecovery(tenantId, alertData.fingerprint, provider, ingestKeyId)
     await markSuccess(webhookConfig?.id)
     // 不回显指纹：指纹是「规则名 + 主机」推出来的，回给调用方等于教人怎么伪造恢复
     return c.json({ success: true, data: { recovery: true, ...result } })
@@ -564,6 +569,26 @@ webhookRoutes.post('/:provider', async (c) => {
     // rawPayload 是「最近一次」的报文；这次触发对应的 notable 记进 siemRefs，回写与认领才找得到它
     // 挂着工单时同一个事务里刷新工单 updatedAt（加锁顺序见 appendSiemRef）
     await appendSiemRef(tenantId, target, alertData.siemRef, ticket?.id ?? null)
+
+    // ELK 一份报文可带多台主机、按规则合并：比上一次多出来的主机写进工单时间线，不然只剩计数、没人看得到
+    if (ticket && toSourcePlatform(provider) === 'ELK') {
+      const before = new Set(elkEntities(target.rawPayload))
+      const added = elkEntities(payload).filter((e) => !before.has(e))
+      if (added.length) {
+        await prisma.ticketTimeline
+          .create({
+            data: {
+              ticketId: ticket.id,
+              action: 'ALERT_ENTITIES_ADDED',
+              description: tr(`告警再次触发，新增对象: ${listEntities(added)}`, `Alert fired again with new affected objects: ${listEntities(added)}`),
+              isAutomatic: true,
+              metadata: { alertId: target.id, count: added.length },
+            },
+          })
+          .then(() => eventBus.emit(tenantId, { type: 'TICKET_UPDATED', payload: { ticketId: ticket.id } }))
+          .catch((err: Error) => logger.error({ err: err.message, ticketId: ticket.id }, '[Webhook] 记录新增对象失败'))
+      }
+    }
 
     let decision: SuppressionDecision | null = null
     if (!ticket) {

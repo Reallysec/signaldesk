@@ -81,11 +81,13 @@ RUN find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.m
 # ─────────────────────────────────────────────────────────────
 # alpine 分支钉死(3.22),docker CLI / compose 钉到 minor:CLI 28.3 仍能与 install.sh 要求的最老 Engine 24
 # (API 1.43)协商;换 alpine 分支或 CLI 大版本前,先在最老受支持的 Engine 上演练一次一键安装(release-checklist)。
-FROM node:24-alpine3.22 AS updater
+# 用 alpine 自带的 nodejs（3.22 是 Node 22 LTS），不用 node 官方镜像：后者还带 npm、yarn、头文件和更大的 node，
+# 压缩后多约 28 MB。server.mjs 只用 node 内置模块。
+FROM alpine:3.22 AS updater
 LABEL org.opencontainers.image.source="https://github.com/reallysec/signaldesk" \
       org.opencontainers.image.title="SignalDesk updater" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
-RUN apk add --no-cache bash coreutils curl "docker-cli~28.3" "docker-cli-compose~2.36"
+RUN apk add --no-cache nodejs bash coreutils curl "docker-cli~28.3" "docker-cli-compose~2.36"
 COPY scripts/rst-update.sh /usr/local/bin/rst-update.sh
 COPY docker/updater/server.mjs /opt/updater/server.mjs
 # 以 root 跑：要读写 docker.sock、在安装目录里写 .env / .rst-update。挂了 sock 本来就等于宿主 root，

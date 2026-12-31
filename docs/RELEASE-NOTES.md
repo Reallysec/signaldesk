@@ -11,6 +11,58 @@ The product shows the same text before and after an update.
 
 ---
 
+## 1.4.6 — 2027-01-01
+
+Shows update progress and errors in English when the UI is in English, makes the download smaller, and updates two third-party packages with known vulnerabilities.
+
+### Before you upgrade
+
+- There is no database migration. To go back to 1.4.5, set
+  `APP_IMAGE_TAG=1.4.5` in `.env` and run `docker compose up -d --no-deps app`.
+- **Still on 1.2.x:** online update will not offer this version. Re-run
+  `install.sh`; your data and settings are kept.
+
+### Improvements
+
+- The download is about 9% smaller (307 MB instead of 339 MB).
+
+### Fixes
+
+- With the UI in English, install progress, the reason an update failed, the reasons in
+  the update history and download check errors are now in English. Before, they were in
+  Chinese. The version you update from shows the progress, so the update to 1.4.6 itself
+  still shows it in Chinese.
+
+### Security
+
+- Updated `ws` to 8.23.4 and `js-yaml` to 4.3.3, which fix published high-severity
+  vulnerabilities. Both came with front-end tooling included in the image; SignalDesk's
+  server code does not use them directly.
+
+<!-- zh -->
+
+界面为英文时，更新进度和报错改为显示英文；安装包更小；更新了两个有已知漏洞的第三方组件。
+
+### 升级前请注意
+
+- 本次没有数据库迁移。要退回 1.4.5，把 `.env` 里的 `APP_IMAGE_TAG` 改成 `1.4.5`，
+  再执行 `docker compose up -d --no-deps app`。
+- **仍在 1.2.x 的实例：**在线更新不会提示这个版本，请重新运行 `install.sh`，数据和配置会保留。
+
+### 改进
+
+- 安装包小了约 9%，从 339 MB 降到 307 MB。
+
+### 修复
+
+- 界面为英文时，安装进度、更新失败的原因、更新记录里的原因，以及下载时的校验错误现在显示英文，以前显示中文。更新进度由升级前的版本显示，所以升级到 1.4.6 的过程中仍是中文。
+
+### 安全
+
+- `ws` 升到 8.23.4，`js-yaml` 升到 4.3.3，修复已公开的高危漏洞。这两个组件由前端工具带入镜像，SignalDesk 的服务端代码没有直接使用。
+
+---
+
 ## 1.4.5 — 2026-12-31
 
 Fixes Elasticsearch Watcher alerts that were lost when a rule fired again, or that showed only the first of several hosts.

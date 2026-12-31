@@ -68,13 +68,21 @@ const header = readFileSync(join(root, 'scripts', 'notices-header.md'), 'utf-8')
 const PLATFORM_PKG =
   /[-/](linux|win32|darwin|freebsd|openbsd|sunos|android)-(x64|arm64|ia32|arm|s390x|ppc64|riscv64|loong64)(-musl|-gnu|-gnueabihf|-msvc)?$/
 
+// 名字里看不出平台的也有（napi-windows-process-start-time 只在 Windows 上装，1.4.6 发版流水线踩过）：
+// 锁文件里写了 os / cpu 限制的同样跳过
+const platformOnly = new Set(
+  Object.entries(JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf-8')).packages)
+    .filter(([, p]) => p.os || p.cpu)
+    .map(([path, p]) => `${path.split('node_modules/').pop()}@${p.version}`)
+)
+
 function entries(text) {
   const set = new Set()
   const lines = text.split(/\r?\n/)
   for (let i = 0; i < lines.length - 1; i++) {
     const m = lines[i].match(/^(\S+) (\d[^\s]*)$/)
     if (!m || !lines[i + 1].trim()) continue
-    if (PLATFORM_PKG.test(m[1])) continue
+    if (PLATFORM_PKG.test(m[1]) || platformOnly.has(`${m[1]}@${m[2]}`)) continue
     set.add(`${m[1]}@${m[2]} :: ${lines[i + 1].trim()}`)
   }
   return set

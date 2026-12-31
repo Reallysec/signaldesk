@@ -16,6 +16,8 @@
  * 我们自己看的，中文更省事。
  */
 
+import { updateMessageToEnglish } from './update-messages'
+
 /** 逐字命中的文案。 */
 export const ERROR_EN: Record<string, string> = {
   // ===== 账号与认证 =====
@@ -368,5 +370,5 @@ export function toEnglish(message: string): string {
     const m = re.exec(message)
     if (m) return en(m)
   }
-  return message
+  return updateMessageToEnglish(message) ?? message
 }

@@ -12,7 +12,7 @@
  *
  * 仅 OPS_ADMIN 可操作。下载会验签 manifest + 逐构件 sha256,fail-closed。
  */
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 
@@ -21,6 +21,8 @@ import { writeAuditLog } from '../services/audit'
 import { auditRequestContext } from '../services/audit-view'
 import { getUpdaterState, requestUpdaterInstall, type UpdaterState } from '../services/updater'
 import { APP_VERSION } from '../lib/version'
+import { resolveLang } from '../lib/locale'
+import { toEnglish } from '../lib/messages'
 import { notesBetween } from '../lib/release-notes'
 import {
   acknowledgeUpdateNotice,
@@ -124,6 +126,11 @@ function updaterView(state: UpdaterState) {
     : { available: false as const, reason: state.reason }
 }
 
+/** updater / 宿主脚本写的 message 是中文，按请求语言翻译后再给页面；存库与日志仍是原文 */
+function localizeMessage<T extends { message?: string | null }>(c: Context, item: T): T {
+  return item.message && resolveLang(c) === 'en' ? { ...item, message: toEnglish(item.message) } : item
+}
+
 function unavailable(reason: string): never {
   throw new HTTPException(503, { message: `updater 不可用(${reason}),请在宿主执行 rst-update.sh 安装` })
 }
@@ -140,7 +147,7 @@ releaseRoutes.get('/install', async (c) => {
     running_version: APP_VERSION,
     staged_version: staged?.staged_version ?? null,
     updater: updaterView(state),
-    install: state.available ? state.install : null,
+    install: state.available && state.install ? localizeMessage(c, state.install) : null,
   })
 })
 
@@ -164,7 +171,7 @@ releaseRoutes.post('/install', async (c) => {
   // 幂等只认 updater 自己的 busy:状态文件停在进行中但 updater 并没在装(被杀后没来得及恢复),
   // 不能因此永远拒绝;交给 updater 判断(它在跑就回 busy,没跑就重新开始)
   if (state.busy) {
-    return c.json({ accepted: false, install: state.install })
+    return c.json({ accepted: false, install: state.install && localizeMessage(c, state.install) })
   }
 
   // updater 只留最近一次的结果,新的安装会盖掉它:先把上一次的记下来
@@ -192,11 +199,14 @@ releaseRoutes.post('/install', async (c) => {
       ...auditRequestContext(c),
     })
   }
-  return c.json({ accepted: res.accepted, install: res.install }, res.accepted ? 202 : 200)
+  return c.json({ accepted: res.accepted, install: res.install && localizeMessage(c, res.install) }, res.accepted ? 202 : 200)
 })
 
 /** GET /history —— 最近三次更新;顺带把 updater 的最新结果记下来。 */
-releaseRoutes.get('/history', async (c) => c.json(await getUpdateHistory()))
+releaseRoutes.get('/history', async (c) => {
+  const { records, recent } = await getUpdateHistory()
+  return c.json({ records: records.map((r) => localizeMessage(c, r)), recent })
+})
 
 /** GET /notice —— 更新后的提示,没有则 null。 */
 releaseRoutes.get('/notice', async (c) => c.json({ notice: await getUpdateNotice() }))

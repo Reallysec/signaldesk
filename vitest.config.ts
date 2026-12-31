@@ -3,7 +3,7 @@ import path from 'path'
 
 export default defineConfig({
   // tsx 测试文件用自动 JSX runtime，免去每个文件 import React
-  esbuild: { jsx: 'automatic' },
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     globals: true,
     environment: 'node',

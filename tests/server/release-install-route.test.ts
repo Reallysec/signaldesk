@@ -42,11 +42,12 @@ vi.mock('../../server/services/license', () => ({
   }),
 }))
 
+let history: any[] = []
 const audits: any[] = []
 const reconciled = vi.fn(async () => 'settled')
 vi.mock('../../server/services/update-history', () => ({
   safeReconcile: reconciled,
-  getUpdateHistory: async () => ({ records: [], recent: [] }),
+  getUpdateHistory: async () => ({ records: history, recent: [] }),
   getUpdateNotice: async () => null,
   acknowledgeUpdateNotice: async () => {},
 }))
@@ -225,5 +226,27 @@ describe('GET /admin/release/install', () => {
   it('非管理员:403', async () => {
     role = 'AGENT'
     expect((await app.request('/admin/release/install')).status).toBe(403)
+  })
+})
+
+describe('安装进度按请求语言显示', () => {
+  const running = { state: 'installing', version: '9.9.9', message: '安装 9.9.9' }
+  const get = async (lang: string) =>
+    ((await (await app.request('/admin/release/install', { headers: { cookie: `app-language=${lang}` } })).json()) as any)
+      .install.message
+
+  it('英文界面给英文，中文界面给原文', async () => {
+    updaterStatus = { code: 200, body: { updater_version: 3, busy: true, install: running } }
+    expect(await get('en')).toBe('Installing 9.9.9')
+    expect(await get('zh')).toBe('安装 9.9.9')
+  })
+
+  it('更新记录里已存的中文原因也翻', async () => {
+    history = [{ id: 'r1', message: 'docker load 失败;当前安装原封不动' }, { id: 'r2', message: null }]
+    const res = await app.request('/admin/release/history', { headers: { cookie: 'app-language=en' } })
+    expect(((await res.json()) as any).records).toEqual([
+      { id: 'r1', message: 'docker load failed. The current install is unchanged' },
+      { id: 'r2', message: null },
+    ])
   })
 })
